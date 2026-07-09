@@ -1,11 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 const theme = {
@@ -80,7 +80,10 @@ export default function WishlistScreen() {
               <Text style={styles.name}>{p.name}</Text>
               <Text style={styles.price}>Rs {p.price}</Text>
 
-              <TouchableOpacity style={styles.btn}>
+              <TouchableOpacity
+                style={styles.btn}
+                onPress={() => router.push("/ccomponents/emptywishlist")}
+              >
                 <Text style={styles.btnText}>ADD TO CART</Text>
               </TouchableOpacity>
             </View>

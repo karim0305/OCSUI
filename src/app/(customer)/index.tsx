@@ -82,9 +82,13 @@ export default function HomeScreen() {
         </View>
 
         {/* SEARCH */}
-        <View style={styles.searchBox}>
-          <Text style={styles.searchText}>Search jackets, denim, brands…</Text>
-        </View>
+        <TouchableOpacity onPress={() => router.push("/ccomponents/search")}>
+          <View style={styles.searchBox}>
+            <Text style={styles.searchText}>
+              Search jackets, denim, brands…
+            </Text>
+          </View>
+        </TouchableOpacity>
 
         {/* PROMO */}
         <View style={styles.promo}>

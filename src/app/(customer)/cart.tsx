@@ -101,7 +101,10 @@ export default function CartScreen() {
         </View>
 
         {/* CHECKOUT */}
-        <TouchableOpacity style={styles.checkoutBtn}>
+        <TouchableOpacity
+          style={styles.checkoutBtn}
+          onPress={() => router.push("/ccomponents/emptycart")}
+        >
           <Text style={styles.checkoutText}>PROCEED TO CHECKOUT</Text>
         </TouchableOpacity>
       </ScrollView>
