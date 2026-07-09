@@ -1,12 +1,12 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-  Alert,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
+    Alert,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
 } from "react-native";
 
 const theme = {
@@ -33,7 +33,7 @@ export default function LoginScreen() {
 
     // Dummy Customer
     if (email === "customer@gmail.com" && password === "customer123") {
-      router.replace("/home"); // home screen
+      router.replace("/(customer)");
       return;
     }
 

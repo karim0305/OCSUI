@@ -1,4 +1,5 @@
-import { useNotificationSheet } from "@/components/useNotificationSheet";
+import { NotificationSheet } from "@/components/NotificationSheet";
+import { useNotificationSheet } from "@/hooks/useNotificationSheet";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import {
@@ -31,44 +32,32 @@ const categories = [
 const brands = ["Heron & Co.", "Wolfgang", "Northfolk"];
 
 const products = [
-  {
-    id: "1",
-    name: "Oversized Jacket",
-    price: "Rs 6,500",
-  },
-  {
-    id: "2",
-    name: "Classic Denim",
-    price: "Rs 4,200",
-  },
-  {
-    id: "3",
-    name: "Street Hoodie",
-    price: "Rs 5,100",
-  },
-  {
-    id: "4",
-    name: "Minimal Shirt",
-    price: "Rs 3,000",
-  },
+  { id: "1", name: "Oversized Jacket", price: "Rs 6,500" },
+  { id: "2", name: "Classic Denim", price: "Rs 4,200" },
+  { id: "3", name: "Street Hoodie", price: "Rs 5,100" },
+  { id: "4", name: "Minimal Shirt", price: "Rs 3,000" },
 ];
 
 /* ---------------- COMPONENT ---------------- */
 
 export default function HomeScreen() {
   const notif = useNotificationSheet();
+
   return (
-    <View>
-      <ScrollView style={styles.container}>
+    <View style={styles.screen}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.contentContainer}
+        showsVerticalScrollIndicator={false}
+      >
         {/* HEADER */}
         <View style={styles.header}>
-          {/* LEFT SIDE */}
           <View>
             <Text style={styles.small}>Good morning,</Text>
             <Text style={styles.name}>Amelia ✦</Text>
           </View>
 
-          {/* RIGHT SIDE ICONS */}
+          {/* ICONS */}
           <View style={styles.iconRow}>
             {/* WISHLIST */}
             <TouchableOpacity
@@ -78,21 +67,17 @@ export default function HomeScreen() {
               <Ionicons name="heart-outline" size={20} color="#F2EDE4" />
             </TouchableOpacity>
 
-            {/* NOTIFICATION */}
-            <View style={styles.icons}>
-              <TouchableOpacity
-                onPress={() => {
-                  console.log("clicked");
-                  notif.openSheet();
-                }}
-              >
-                <Ionicons
-                  name="notifications-outline"
-                  size={22}
-                  color="#1C1B1A"
-                />
-              </TouchableOpacity>
-            </View>
+            {/* NOTIFICATIONS */}
+            <TouchableOpacity
+              onPress={notif.openSheet}
+              style={styles.iconCircle}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={22}
+                color="#F2EDE4"
+              />
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -113,7 +98,6 @@ export default function HomeScreen() {
 
         {/* CATEGORIES */}
         <SectionTitle title="Categories" />
-
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={styles.row}>
             {categories.map((c, i) => (
@@ -133,7 +117,6 @@ export default function HomeScreen() {
 
         {/* BRANDS */}
         <SectionTitle title="Brands" />
-
         <View style={styles.brandRow}>
           {brands.map((b, i) => (
             <View key={i} style={styles.brandCard}>
@@ -142,33 +125,28 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* FEATURED */}
+        {/* PRODUCTS */}
         <SectionTitle title="Featured Products" />
-
         <View style={styles.grid}>
           {products.slice(0, 2).map((p) => (
             <ProductCard key={p.id} item={p} />
           ))}
         </View>
 
-        {/* NEW ARRIVALS */}
         <SectionTitle title="New Arrivals" />
-
         <View style={styles.grid}>
           {products.slice(0, 2).map((p) => (
             <TouchableOpacity
               key={p.id}
-              activeOpacity={0.8}
-              onPress={() => router.push("/ccomponents/productdetail")}
               style={{ width: "48%" }}
+              onPress={() => router.push("/ccomponents/productdetail")}
             >
               <ProductCard item={p} />
             </TouchableOpacity>
           ))}
         </View>
-        {/* BEST SELLERS */}
-        <SectionTitle title="Best Sellers" />
 
+        <SectionTitle title="Best Sellers" />
         <View style={styles.grid}>
           {products.slice(1, 3).map((p) => (
             <ProductCard key={p.id} item={p} />
@@ -177,12 +155,14 @@ export default function HomeScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
-      {notif.SheetComponent}
+
+      {/* ✅ NOTIFICATION SHEET */}
+      <NotificationSheet visible={notif.visible} onClose={notif.closeSheet} />
     </View>
   );
 }
 
-/* ---------------- COMPONENTS ---------------- */
+/* ---------------- SUB COMPONENTS ---------------- */
 
 function SectionTitle({ title }: { title: string }) {
   return (
@@ -202,11 +182,13 @@ export function ProductCard({ item }: any) {
     </View>
   );
 }
+
+/* ---------------- STYLES ---------------- */
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.bone,
-  },
+  screen: { flex: 1, backgroundColor: theme.bone },
+  container: { flex: 1 },
+  contentContainer: { paddingBottom: 40 },
 
   header: {
     flexDirection: "row",
@@ -214,27 +196,18 @@ const styles = StyleSheet.create({
     padding: 20,
   },
 
-  small: {
-    color: theme.gray,
-    fontSize: 11,
-  },
+  small: { color: theme.gray, fontSize: 11 },
+  name: { color: theme.ink, fontSize: 19, fontWeight: "700" },
 
-  name: {
-    color: theme.ink,
-    fontSize: 19,
-    fontWeight: "700",
-  },
+  iconRow: { flexDirection: "row", gap: 10 },
 
-  icons: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  circle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+  iconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: theme.ink,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   searchBox: {
@@ -246,10 +219,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
 
-  searchText: {
-    color: theme.gray,
-    fontSize: 13,
-  },
+  searchText: { color: theme.gray, fontSize: 13 },
 
   promo: {
     margin: 20,
@@ -258,11 +228,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
 
-  promoTag: {
-    color: "#d8a98e",
-    fontSize: 11,
-    fontWeight: "700",
-  },
+  promoTag: { color: "#d8a98e", fontSize: 11, fontWeight: "700" },
 
   promoTitle: {
     color: theme.bone,
@@ -280,11 +246,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
 
-  saleText: {
-    color: "white",
-    fontSize: 11,
-    fontWeight: "700",
-  },
+  saleText: { color: "white", fontSize: 11, fontWeight: "700" },
 
   sectionHeader: {
     flexDirection: "row",
@@ -293,28 +255,13 @@ const styles = StyleSheet.create({
     marginTop: 20,
   },
 
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.ink,
-  },
+  sectionTitle: { fontSize: 16, fontWeight: "700", color: theme.ink },
 
-  viewAll: {
-    fontSize: 11,
-    color: theme.rust,
-    fontWeight: "600",
-  },
+  viewAll: { fontSize: 11, color: theme.rust, fontWeight: "600" },
 
-  row: {
-    flexDirection: "row",
-    paddingHorizontal: 20,
-    gap: 12,
-  },
+  row: { flexDirection: "row", paddingHorizontal: 20, gap: 12 },
 
-  category: {
-    alignItems: "center",
-    marginRight: 12,
-  },
+  category: { alignItems: "center", marginRight: 12 },
 
   categoryCircle: {
     width: 62,
@@ -323,16 +270,9 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
 
-  catText: {
-    fontSize: 11,
-    fontWeight: "600",
-  },
+  catText: { fontSize: 11, fontWeight: "600" },
 
-  brandRow: {
-    flexDirection: "row",
-    paddingHorizontal: 20,
-    gap: 10,
-  },
+  brandRow: { flexDirection: "row", paddingHorizontal: 20, gap: 10 },
 
   brandCard: {
     flex: 1,
@@ -343,10 +283,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  brandText: {
-    fontSize: 12,
-    fontWeight: "600",
-  },
+  brandText: { fontSize: 12, fontWeight: "600" },
 
   grid: {
     flexDirection: "row",
@@ -371,32 +308,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
-  productName: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: theme.ink,
-  },
+  productName: { fontSize: 12, fontWeight: "600", color: theme.ink },
 
-  price: {
-    fontSize: 11,
-    color: theme.gray,
-    marginTop: 4,
-  },
-  gridItem: {
-    width: "48%",
-  },
-  iconRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#1C1B1A",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  price: { fontSize: 11, color: theme.gray, marginTop: 4 },
 });
