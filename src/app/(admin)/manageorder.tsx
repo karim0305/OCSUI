@@ -1,12 +1,13 @@
 import { useState } from "react";
 import {
-    FlatList,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  FlatList,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const theme = {
   ink: "#1C1B1A",
@@ -79,77 +80,81 @@ export default function AdminOrdersScreen() {
   const [active, setActive] = useState("All");
 
   return (
-    <View style={styles.container}>
-      {/* HEADER */}
-      <Text style={styles.title}>Manage Orders</Text>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.container}>
+        {/* HEADER */}
+        <Text style={styles.title}>Manage Orders</Text>
 
-      <Text style={styles.subText}>1,248 total orders · 42 require action</Text>
+        <Text style={styles.subText}>
+          1,248 total orders · 42 require action
+        </Text>
 
-      {/* FILTERS */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={styles.filterRow}>
-          {FILTERS.map((f) => (
-            <TouchableOpacity
-              key={f}
-              onPress={() => setActive(f)}
-              style={[styles.filterChip, active === f && styles.filterActive]}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  active === f && styles.filterTextActive,
-                ]}
+        {/* FILTERS */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.filterRow}>
+            {FILTERS.map((f) => (
+              <TouchableOpacity
+                key={f}
+                onPress={() => setActive(f)}
+                style={[styles.filterChip, active === f && styles.filterActive]}
               >
-                {f}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </ScrollView>
-
-      {/* ORDERS */}
-      <FlatList
-        data={ORDERS}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={{ paddingBottom: 30 }}
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            {/* TOP */}
-            <View style={styles.row}>
-              <Text style={styles.orderId}>{item.id}</Text>
-
-              <View
-                style={[styles.pill, { backgroundColor: item.color + "22" }]}
-              >
-                <Text style={[styles.pillText, { color: item.color }]}>
-                  {item.status}
+                <Text
+                  style={[
+                    styles.filterText,
+                    active === f && styles.filterTextActive,
+                  ]}
+                >
+                  {f}
                 </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </ScrollView>
+
+        {/* ORDERS */}
+        <FlatList
+          data={ORDERS}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={{ paddingBottom: 30 }}
+          renderItem={({ item }) => (
+            <View style={styles.card}>
+              {/* TOP */}
+              <View style={styles.row}>
+                <Text style={styles.orderId}>{item.id}</Text>
+
+                <View
+                  style={[styles.pill, { backgroundColor: item.color + "22" }]}
+                >
+                  <Text style={[styles.pillText, { color: item.color }]}>
+                    {item.status}
+                  </Text>
+                </View>
+              </View>
+
+              {/* NAME */}
+              <Text style={styles.name}>{item.name}</Text>
+
+              {/* META */}
+              <Text style={styles.meta}>
+                {item.date} · {item.items}
+              </Text>
+
+              {/* DIVIDER */}
+              <View style={styles.divider} />
+
+              {/* BOTTOM */}
+              <View style={styles.bottom}>
+                <Text style={styles.price}>${item.price}</Text>
+
+                <TouchableOpacity style={styles.dropdown}>
+                  <Text style={styles.dropdownText}>Update Status ▾</Text>
+                </TouchableOpacity>
               </View>
             </View>
-
-            {/* NAME */}
-            <Text style={styles.name}>{item.name}</Text>
-
-            {/* META */}
-            <Text style={styles.meta}>
-              {item.date} · {item.items}
-            </Text>
-
-            {/* DIVIDER */}
-            <View style={styles.divider} />
-
-            {/* BOTTOM */}
-            <View style={styles.bottom}>
-              <Text style={styles.price}>${item.price}</Text>
-
-              <TouchableOpacity style={styles.dropdown}>
-                <Text style={styles.dropdownText}>Update Status ▾</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-      />
-    </View>
+          )}
+        />
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -159,8 +164,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.bone,
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingHorizontal: 10,
+    paddingTop: 12,
   },
 
   title: {
@@ -183,12 +188,15 @@ const styles = StyleSheet.create({
   },
 
   filterChip: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: 16,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: theme.line,
-    backgroundColor: "white",
+    backgroundColor: theme.white,
+    justifyContent: "center",
+    alignItems: "center",
+    marginVertical: 4,
   },
 
   filterActive: {
@@ -197,9 +205,10 @@ const styles = StyleSheet.create({
   },
 
   filterText: {
-    fontSize: 11.5,
-    fontWeight: "600",
+    fontSize: 12,
+    lineHeight: 18,
     color: theme.ink,
+    fontWeight: "500",
   },
 
   filterTextActive: {

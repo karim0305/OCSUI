@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const theme = {
   ink: "#1C1B1A",
@@ -52,122 +53,129 @@ const PRODUCTS = [
 
 export default function AdminProducts() {
   return (
-    <View style={styles.container}>
-      {/* HEADER */}
-      <Text style={styles.header}>Manage Products</Text>
+    <SafeAreaView style={styles.container} edges={["top"]}>
+      <View style={styles.container}>
+        {/* HEADER */}
+        <Text style={styles.header}>Manage Products</Text>
 
-      {/* SEARCH */}
-      <View style={styles.searchBox}>
-        <TextInput
-          placeholder="Search products…"
-          placeholderTextColor={theme.gray}
-          style={styles.input}
-        />
-      </View>
+        {/* SEARCH */}
+        <View style={styles.searchBox}>
+          <TextInput
+            placeholder="Search products…"
+            placeholderTextColor={theme.gray}
+            style={styles.input}
+          />
+        </View>
 
-      {/* FILTERS */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filters}
-      >
-        {["All", "Outerwear", "Denim", "Knitwear", "Bottoms"].map((f, i) => (
-          <View
-            key={i}
-            style={[
-              styles.filter,
-              i === 0 && { backgroundColor: theme.ink, borderColor: theme.ink },
-            ]}
-          >
-            <Text style={[styles.filterText, i === 0 && { color: theme.bone }]}>
-              {f}
-            </Text>
-          </View>
-        ))}
-      </ScrollView>
+        {/* FILTERS */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filtersContainer}
+        >
+          {["All", "Outerwear", "Denim", "Knitwear", "Bottoms"].map((f, i) => (
+            <TouchableOpacity
+              key={i}
+              style={[
+                styles.filter,
+                i === 0 && {
+                  backgroundColor: theme.ink,
+                  borderColor: theme.ink,
+                },
+              ]}
+            >
+              <Text
+                style={[styles.filterText, i === 0 && { color: theme.bone }]}
+              >
+                {f}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
-      <Text style={styles.meta}>128 products · 6 categories</Text>
+        <Text style={styles.meta}>128 products · 6 categories</Text>
 
-      {/* LIST */}
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-      >
-        {PRODUCTS.map((p, i) => {
-          const stock = [24, 8, 3, 41, 17, 0][i];
-          const isOut = stock === 0;
+        {/* LIST */}
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 100 }}
+        >
+          {PRODUCTS.map((p, i) => {
+            const stock = [24, 8, 3, 41, 17, 0][i];
+            const isOut = stock === 0;
 
-          return (
-            <View key={p.id}>
-              {/* CARD */}
-              <View style={styles.card}>
-                <View style={[styles.image, { backgroundColor: p.color }]} />
+            return (
+              <View key={p.id}>
+                {/* CARD */}
+                <View style={styles.card}>
+                  <View style={[styles.image, { backgroundColor: p.color }]} />
 
-                <View style={{ flex: 1 }}>
-                  <View style={styles.rowTop}>
-                    <View>
-                      <Text style={styles.brand}>{p.brand}</Text>
-                      <Text style={styles.name}>{p.name}</Text>
-                    </View>
+                  <View style={{ flex: 1 }}>
+                    <View style={styles.rowTop}>
+                      <View>
+                        <Text style={styles.brand}>{p.brand}</Text>
+                        <Text style={styles.name}>{p.name}</Text>
+                      </View>
 
-                    <View
-                      style={[
-                        styles.pill,
-                        {
-                          backgroundColor: isOut
-                            ? theme.rust + "22"
-                            : theme.olive + "22",
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={{
-                          color: isOut ? theme.rust : theme.olive,
-                          fontSize: 10,
-                        }}
+                      <View
+                        style={[
+                          styles.pill,
+                          {
+                            backgroundColor: isOut
+                              ? theme.rust + "22"
+                              : theme.olive + "22",
+                          },
+                        ]}
                       >
-                        {isOut ? "Out of Stock" : "Active"}
+                        <Text
+                          style={{
+                            color: isOut ? theme.rust : theme.olive,
+                            fontSize: 10,
+                          }}
+                        >
+                          {isOut ? "Out of Stock" : "Active"}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.rowBottom}>
+                      <Text style={styles.price}>${p.price}</Text>
+                      <Text style={styles.stock}>
+                        Stock:{" "}
+                        <Text style={{ color: theme.ink, fontWeight: "700" }}>
+                          {stock}
+                        </Text>
                       </Text>
                     </View>
-                  </View>
-
-                  <View style={styles.rowBottom}>
-                    <Text style={styles.price}>${p.price}</Text>
-                    <Text style={styles.stock}>
-                      Stock:{" "}
-                      <Text style={{ color: theme.ink, fontWeight: "700" }}>
-                        {stock}
-                      </Text>
-                    </Text>
                   </View>
                 </View>
+
+                {/* ACTIONS */}
+                <View style={styles.actions}>
+                  <TouchableOpacity style={styles.editBtn}>
+                    <Text style={styles.actionText}>✏ Edit</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity style={styles.deleteBtn}>
+                    <Text style={styles.deleteText}>🗑 Delete</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
+            );
+          })}
+        </ScrollView>
 
-              {/* ACTIONS */}
-              <View style={styles.actions}>
-                <TouchableOpacity style={styles.editBtn}>
-                  <Text style={styles.actionText}>✏ Edit</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity style={styles.deleteBtn}>
-                  <Text style={styles.deleteText}>🗑 Delete</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          );
-        })}
-      </ScrollView>
-
-      {/* FLOAT ADD BUTTON */}
-      <TouchableOpacity style={styles.fab}>
-        <Text
-          style={{ fontSize: 26, color: theme.white }}
-          onPress={() => router.push("/acomponents/editprduct")}
-        >
-          ＋
-        </Text>
-      </TouchableOpacity>
-    </View>
+        {/* FLOAT ADD BUTTON */}
+        <TouchableOpacity style={styles.fab}>
+          <Text
+            style={{ fontSize: 26, color: theme.white }}
+            onPress={() => router.push("/acomponents/editprduct")}
+          >
+            ＋
+          </Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -177,7 +185,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.bone,
-    paddingHorizontal: 20,
+    paddingHorizontal: 10,
+    paddingTop: 12,
   },
 
   header: {
@@ -205,22 +214,37 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 
+  filtersContainer: {
+    marginVertical: 12,
+    paddingHorizontal: 4,
+    paddingRight: 16,
+    alignItems: "center",
+  },
+
   filter: {
+    minHeight: 38,
+    paddingHorizontal: 18,
+    marginRight: 8,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: theme.line,
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    marginRight: 8,
     backgroundColor: theme.white,
+
+    justifyContent: "center",
+    alignItems: "center",
   },
 
   filterText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 12,
     color: theme.ink,
-  },
+    fontWeight: "500",
 
+    // Remove these if present
+    // includeFontPadding: false,
+    // textAlignVertical: "center",
+
+    lineHeight: 18,
+  },
   meta: {
     fontSize: 12,
     color: theme.gray,

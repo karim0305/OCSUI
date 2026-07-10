@@ -1,12 +1,13 @@
 import { router } from "expo-router";
 import { useState } from "react";
+
 import {
-    Alert,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 const theme = {
@@ -21,8 +22,8 @@ const theme = {
 };
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState("customer@gmail.com");
-  const [password, setPassword] = useState("customer123");
+  const [email, setEmail] = useState("admin@gmail.com");
+  const [password, setPassword] = useState("admin123");
 
   const handleLogin = () => {
     // Dummy Admin

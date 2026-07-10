@@ -1,12 +1,7 @@
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import {
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const theme = {
   ink: "#1C1B1A",

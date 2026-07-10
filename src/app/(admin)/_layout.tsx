@@ -1,25 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
 
-        tabBarActiveTintColor: "#B5532A",
-        tabBarInactiveTintColor: "#8A8680",
-
         tabBarStyle: {
           backgroundColor: "#F2EDE4",
           borderTopWidth: 0,
-          height: 60,
-          paddingBottom: 6,
-        },
-
-        tabBarLabelStyle: {
-          fontSize: 10,
-          fontWeight: "600",
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom,
+          paddingTop: 6,
         },
       }}
     >
@@ -46,15 +41,6 @@ export default function TabLayout() {
       />
 
       {/* EDIT PRODUCT */}
-      <Tabs.Screen
-        name="editproduct"
-        options={{
-          title: "Edit",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="create-outline" size={size} color={color} />
-          ),
-        }}
-      />
 
       {/* ORDERS */}
       <Tabs.Screen
