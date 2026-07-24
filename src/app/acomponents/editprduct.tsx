@@ -1,7 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
+import axios from "axios";
+import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -9,6 +14,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
+import { ProductApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -20,16 +27,236 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
+const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL"];
+
+const COLOR_OPTIONS = [
+  "#3B4A63",
+  "#373733",
+  "#8B6F4E",
+  "#B5532A",
+  "#5C5F4D",
+  "#1C1B1A",
+];
+
+const MAX_IMAGES = 5;
+
+interface ProductForm {
+  productName: string;
+  brand: string;
+  category: string;
+  description: string;
+  price: string;
+  stockQty: string;
+}
+
+interface ToggleState {
+  newArrival: boolean;
+  feature: boolean;
+  active: boolean;
+}
+
+interface ImageAsset {
+  uri: string;
+  mimeType?: string;
+  fileName?: string | null;
+}
+
 export default function AdminAddProductScreen() {
-  const [sizes] = useState(["S", "M", "L", "XL"]);
-  const [colors] = useState(["#3B4A63", "#373733", "#8B6F4E"]);
-  const [toggle, setToggle] = useState({
+  const [form, setForm] = useState<ProductForm>({
+    productName: "",
+    brand: "",
+    category: "",
+    description: "",
+    price: "",
+    stockQty: "",
+  });
+
+  const [images, setImages] = useState<ImageAsset[]>([]);
+
+  const [selectedSizes, setSelectedSizes] = useState<string[]>([]);
+
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+
+  const [toggle, setToggle] = useState<ToggleState>({
     newArrival: true,
     feature: true,
     active: false,
   });
 
-  const ToggleRow = ({ label, value, onChange }) => (
+  const [saving, setSaving] = useState(false);
+
+  const updateField = (field: keyof ProductForm, value: string) => {
+    setForm((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
+  // ---------------- IMAGE PICKER ----------------
+
+  const pickImages = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      Alert.alert(
+        "Permission required",
+        "Allow gallery access to upload images",
+      );
+      return;
+    }
+
+    const remaining = MAX_IMAGES - images.length;
+
+    if (remaining <= 0) {
+      Alert.alert("Limit reached", `Maximum ${MAX_IMAGES} images allowed`);
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+
+      allowsMultipleSelection: true,
+
+      selectionLimit: remaining,
+
+      quality: 0.8,
+    });
+
+    if (!result.canceled) {
+      const selected = result.assets.map((item) => ({
+        uri: item.uri,
+        mimeType: item.mimeType,
+        fileName: item.fileName,
+      }));
+
+      setImages((prev) => [...prev, ...selected].slice(0, MAX_IMAGES));
+    }
+  };
+
+  const removeImage = (uri: string) => {
+    setImages((prev) => prev.filter((item) => item.uri !== uri));
+  };
+
+  // ---------------- CLOUDINARY ----------------
+  const CLOUDINARY_UPLOAD_PRESET = "tailorImages";
+  const CLOUDINARY_CLOUD_NAME = "dzfqgziwl";
+  const CLOUDINARY_API = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`;
+
+  const uploadToCloudinary = async (image: ImageAsset) => {
+    if (!image?.uri) return null;
+
+    const formData = new FormData();
+
+    formData.append("file", {
+      uri: image.uri,
+      type: image.mimeType ?? "image/jpeg",
+      name: image.fileName ?? `image-${Date.now()}.jpg`,
+    } as any);
+
+    formData.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
+
+    try {
+      const response = await axios.post(CLOUDINARY_API, formData, {
+        transformRequest: (data) => data,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      console.log("Cloudinary Success:", response.data);
+
+      return response.data.secure_url;
+    } catch (error: any) {
+      console.log("Cloudinary Error:", error.response?.data || error.message);
+
+      return null;
+    }
+  };
+
+  // ---------------- SIZE / COLOR ----------------
+
+  const toggleSize = (size: string) => {
+    setSelectedSizes((prev) =>
+      prev.includes(size)
+        ? prev.filter((item) => item !== size)
+        : [...prev, size],
+    );
+  };
+
+  const toggleColor = (color: string) => {
+    setSelectedColors((prev) =>
+      prev.includes(color)
+        ? prev.filter((item) => item !== color)
+        : [...prev, color],
+    );
+  };
+
+  // ---------------- CREATE PRODUCT ----------------
+
+  const createProduct = async (publish: boolean) => {
+    console.log("Uploading Image:", images);
+    try {
+      setSaving(true);
+
+      const uploadedImages = await Promise.all(
+        images.map((item) => uploadToCloudinary(item)),
+      );
+
+      const payload = {
+        productName: form.productName,
+
+        brand: form.brand,
+
+        category: form.category,
+
+        description: form.description,
+
+        price: Number(form.price),
+
+        stockQty: Number(form.stockQty),
+
+        sizes: selectedSizes,
+
+        colors: selectedColors,
+
+        images: uploadedImages,
+
+        isNewArrival: toggle.newArrival,
+
+        isFeatured: toggle.feature,
+
+        isPublished: publish,
+      };
+
+      const response = await axios.post(ProductApi.createProduct, payload);
+
+      if (response.data.success) {
+        Alert.alert("Success", "Product created", [
+          {
+            text: "OK",
+            onPress: () => router.back(),
+          },
+        ]);
+        console.log("Cloudinary Response:", response.data);
+      }
+    } catch (error: any) {
+      console.log(error.response?.data || error.message);
+
+      Alert.alert("Error", "Failed to create product");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const ToggleRow = ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: boolean;
+    onChange: () => void;
+  }) => (
     <View style={styles.toggleRow}>
       <Text style={styles.toggleLabel}>{label}</Text>
 
@@ -37,13 +264,17 @@ export default function AdminAddProductScreen() {
         onPress={onChange}
         style={[
           styles.toggle,
-          { backgroundColor: value ? theme.ink : theme.line },
+          {
+            backgroundColor: value ? theme.ink : theme.line,
+          },
         ]}
       >
         <View
           style={[
             styles.toggleCircle,
-            { alignSelf: value ? "flex-end" : "flex-start" },
+            {
+              alignSelf: value ? "flex-end" : "flex-start",
+            },
           ]}
         />
       </TouchableOpacity>
@@ -53,6 +284,7 @@ export default function AdminAddProductScreen() {
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* HEADER */}
+
       <View style={styles.headerRow}>
         <TouchableOpacity onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={22} color={theme.ink} />
@@ -61,134 +293,294 @@ export default function AdminAddProductScreen() {
         <Text style={styles.sectionTitle}>Add Product</Text>
 
         <View style={{ width: 22 }} />
-        {/* right spacer for center alignment */}
       </View>
 
       {/* IMAGES */}
+
       <Text style={styles.label}>Product Images</Text>
 
-      <View style={styles.uploadBox}>
-        <Text style={styles.uploadText}>Tap to upload images</Text>
+      <TouchableOpacity style={styles.uploadBox} onPress={pickImages}>
+        <Text style={styles.uploadText}>
+          {images.length}/{MAX_IMAGES} images selected
+        </Text>
 
         <View style={styles.imageRow}>
-          {colors.map((c, i) => (
-            <View key={i} style={[styles.imageBox, { backgroundColor: c }]} />
-          ))}
-          <View style={styles.addBox}>
-            <Text style={{ color: theme.gray, fontSize: 20 }}>+</Text>
-          </View>
-        </View>
-      </View>
+          {images.map((image) => (
+            <View key={image.uri} style={styles.imageWrapper}>
+              <Image
+                source={{
+                  uri: image.uri,
+                }}
+                style={styles.imageBox}
+              />
 
-      {/* BASIC INFO */}
+              <TouchableOpacity
+                style={styles.removeBadge}
+                onPress={() => removeImage(image.uri)}
+              >
+                <Ionicons name="close" size={12} color={theme.white} />
+              </TouchableOpacity>
+            </View>
+          ))}
+
+          {images.length < MAX_IMAGES && (
+            <View style={styles.addBox}>
+              <Text
+                style={{
+                  color: theme.gray,
+                  fontSize: 20,
+                }}
+              >
+                +
+              </Text>
+            </View>
+          )}
+        </View>
+      </TouchableOpacity>
+
+      {/* BASIC INFORMATION */}
+
       <Text style={styles.label}>Basic Information</Text>
 
       <View style={styles.form}>
-        <Input label="Product Name" value="Selvedge Raw Denim Jacket" />
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <Input
+          label="Product Name"
+          value={form.productName}
+          onChangeText={(text) => updateField("productName", text)}
+          placeholder="e.g. Selvedge Raw Denim Jacket"
+        />
+
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 10,
+          }}
+        >
           <View style={{ flex: 1 }}>
-            <Input label="Brand" value="Wolfgang" />
+            <Input
+              label="Brand"
+              value={form.brand}
+              onChangeText={(text) => updateField("brand", text)}
+              placeholder="Wolfgang"
+            />
           </View>
+
           <View style={{ flex: 1 }}>
-            <Input label="Category" value="Outerwear" />
+            <Input
+              label="Category"
+              value={form.category}
+              onChangeText={(text) => updateField("category", text)}
+              placeholder="Outerwear"
+            />
           </View>
         </View>
 
         <Input
           label="Description"
-          value="Crafted from 13oz Japanese selvedge denim..."
+          value={form.description}
+          onChangeText={(text) => updateField("description", text)}
+          placeholder="Describe product..."
           multiline
         />
 
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 10,
+          }}
+        >
           <View style={{ flex: 1 }}>
-            <Input label="Price ($)" value="112.00" />
+            <Input
+              label="Price ($)"
+              value={form.price}
+              keyboardType="decimal-pad"
+              onChangeText={(text) => updateField("price", text)}
+              placeholder="112"
+            />
           </View>
+
           <View style={{ flex: 1 }}>
-            <Input label="Stock Qty" value="8" />
+            <Input
+              label="Stock Qty"
+              value={form.stockQty}
+              keyboardType="number-pad"
+              onChangeText={(text) => updateField("stockQty", text)}
+              placeholder="8"
+            />
           </View>
         </View>
 
         {/* SIZES */}
+
         <Text style={styles.label}>Available Sizes</Text>
 
         <View style={styles.row}>
-          {sizes.map((s) => (
-            <View key={s} style={styles.sizeBox}>
-              <Text style={styles.sizeText}>{s}</Text>
-            </View>
-          ))}
+          {SIZE_OPTIONS.map((size) => {
+            const active = selectedSizes.includes(size);
+
+            return (
+              <TouchableOpacity
+                key={size}
+                onPress={() => toggleSize(size)}
+                style={[
+                  styles.sizeBox,
+                  {
+                    backgroundColor: active ? theme.ink : theme.white,
+
+                    borderWidth: active ? 0 : 1,
+
+                    borderColor: theme.line,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.sizeText,
+                    {
+                      color: active ? theme.bone : theme.ink,
+                    },
+                  ]}
+                >
+                  {size}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
         {/* COLORS */}
+
         <Text style={styles.label}>Available Colors</Text>
 
         <View style={styles.row}>
-          {colors.map((c, i) => (
-            <View
-              key={i}
-              style={[
-                styles.colorCircle,
-                {
-                  backgroundColor: c,
-                  borderColor: i === 0 ? theme.rust : "transparent",
-                },
-              ]}
-            />
-          ))}
+          {COLOR_OPTIONS.map((color) => {
+            const active = selectedColors.includes(color);
+
+            return (
+              <TouchableOpacity
+                key={color}
+                onPress={() => toggleColor(color)}
+                style={[
+                  styles.colorCircle,
+                  {
+                    backgroundColor: color,
+
+                    borderColor: active ? theme.rust : "transparent",
+                  },
+                ]}
+              />
+            );
+          })}
         </View>
 
         {/* VISIBILITY */}
+
         <Text style={styles.label}>Visibility</Text>
 
         <ToggleRow
           label="Mark as New Arrival"
           value={toggle.newArrival}
           onChange={() =>
-            setToggle({ ...toggle, newArrival: !toggle.newArrival })
+            setToggle((prev) => ({
+              ...prev,
+              newArrival: !prev.newArrival,
+            }))
           }
         />
 
         <ToggleRow
           label="Feature on Home"
           value={toggle.feature}
-          onChange={() => setToggle({ ...toggle, feature: !toggle.feature })}
+          onChange={() =>
+            setToggle((prev) => ({
+              ...prev,
+              feature: !prev.feature,
+            }))
+          }
         />
 
         <ToggleRow
           label="Active / Published"
           value={toggle.active}
-          onChange={() => setToggle({ ...toggle, active: !toggle.active })}
+          onChange={() =>
+            setToggle((prev) => ({
+              ...prev,
+              active: !prev.active,
+            }))
+          }
         />
 
         {/* BUTTONS */}
-        <TouchableOpacity style={styles.primaryBtn}>
-          <Text style={styles.btnText}>SAVE PRODUCT</Text>
+
+        <TouchableOpacity
+          style={[
+            styles.primaryBtn,
+            saving && {
+              opacity: 0.6,
+            },
+          ]}
+          disabled={saving}
+          onPress={() => createProduct(toggle.active)}
+        >
+          {saving ? (
+            <ActivityIndicator color={theme.bone} />
+          ) : (
+            <Text style={styles.btnText}>SAVE PRODUCT</Text>
+          )}
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.outlineBtn}>
-          <Text style={[styles.btnText, { color: theme.rust }]}>
-            SAVE AS DRAFT
-          </Text>
+        <TouchableOpacity
+          style={[
+            styles.outlineBtn,
+            saving && {
+              opacity: 0.6,
+            },
+          ]}
+          disabled={saving}
+          onPress={() => createProduct(false)}
+        >
+          {saving ? (
+            <ActivityIndicator color={theme.rust} />
+          ) : (
+            <Text
+              style={[
+                styles.btnText,
+                {
+                  color: theme.rust,
+                },
+              ]}
+            >
+              SAVE AS DRAFT
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </ScrollView>
   );
 }
 
-/* ---------------- INPUT ---------------- */
+// ---------------- INPUT COMPONENT ----------------
 
-function Input({ label, ...props }) {
+function Input({ label, ...props }: { label: string; [key: string]: any }) {
   return (
     <View>
       <Text style={styles.inputLabel}>{label}</Text>
-      <TextInput style={styles.input} {...props} />
+
+      <TextInput
+        style={[
+          styles.input,
+
+          props.multiline && {
+            height: 90,
+            textAlignVertical: "top",
+          },
+        ]}
+        placeholderTextColor={theme.gray}
+        {...props}
+      />
     </View>
   );
 }
-
-/* ---------------- STYLES ---------------- */
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -230,13 +622,30 @@ const styles = StyleSheet.create({
 
   imageRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
+  },
+
+  imageWrapper: {
+    position: "relative",
   },
 
   imageBox: {
     width: 50,
     height: 50,
     borderRadius: 6,
+  },
+
+  removeBadge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: theme.ink,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   addBox: {
@@ -270,18 +679,17 @@ const styles = StyleSheet.create({
 
   row: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
   },
 
   sizeBox: {
     paddingVertical: 8,
     paddingHorizontal: 14,
-    backgroundColor: theme.ink,
     borderRadius: 4,
   },
 
   sizeText: {
-    color: theme.bone,
     fontWeight: "700",
     fontSize: 12,
   },
@@ -319,7 +727,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: "#fff",
+    backgroundColor: "#FFFFFF",
   },
 
   primaryBtn: {
@@ -343,6 +751,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: theme.bone,
   },
+
   headerRow: {
     flexDirection: "row",
     alignItems: "center",

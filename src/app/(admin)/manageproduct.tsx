@@ -1,5 +1,10 @@
+import Loader from "@/components/Loader";
+import Product from "@/types";
+import axios from "axios";
 import { router } from "expo-router";
+import { useEffect, useState } from "react";
 import {
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -8,6 +13,8 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Toast from "react-native-toast-message";
+import { ProductApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -19,162 +26,260 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
-const PRODUCTS = [
-  {
-    id: 1,
-    name: "Oversized Jacket",
-    brand: "Heron",
-    price: 120,
-    color: "#A8825C",
-  },
-  {
-    id: 2,
-    name: "Classic Denim",
-    brand: "Wolfgang",
-    price: 90,
-    color: "#3B4A63",
-  },
-  {
-    id: 3,
-    name: "Street Hoodie",
-    brand: "Northfolk",
-    price: 110,
-    color: "#5C3A2E",
-  },
-  { id: 4, name: "Minimal Shirt", brand: "Heron", price: 80, color: "#7C8060" },
-  {
-    id: 5,
-    name: "Cargo Pants",
-    brand: "Wolfgang",
-    price: 95,
-    color: "#373733",
-  },
-];
-
 export default function AdminProducts() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+
+        const data = await GetProducts();
+        setProducts(data);
+      } catch (error) {
+        console.log(error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  const GetProducts = async () => {
+    try {
+      const res = await axios.get(ProductApi.getProducts);
+
+      if (res.data.success) {
+        return res.data.data.map((p: any, index: number) => ({
+          id: p._id || index.toString(),
+          productName: p.productName || "",
+          brand: p.brand || "",
+          category: p.category || "",
+          description: p.description || "",
+          price: p.price || 0,
+          stockQty: p.stockQty || 0,
+          sizes: Array.isArray(p.sizes) ? p.sizes : [],
+          colors: Array.isArray(p.colors) ? p.colors : [],
+          images: Array.isArray(p.images) ? p.images : [],
+          isNewArrival: p.isNewArrival ?? false,
+          isFeatured: p.isFeatured ?? false,
+          isPublished: p.isPublished ?? false,
+          createdAt: p.createdAt || "",
+          updatedAt: p.updatedAt || "",
+        }));
+      }
+
+      return [];
+    } catch (err: any) {
+      console.error("❌ Error fetching products:", err.message);
+      return [];
+    }
+  };
+  const categories = [
+    "All",
+    ...Array.from(
+      new Set(
+        products.map((p) => p.category).filter((category) => category?.trim()),
+      ),
+    ),
+  ];
+
+  // DELETE PRODUCT
+  const DeleteProduct = async (id: string) => {
+    try {
+      const res = await axios.delete(ProductApi.deleteProduct(id));
+
+      if (res.data.success) {
+        setProducts((prev) => prev.filter((item) => item.id !== id));
+
+        Toast.show({
+          type: "success",
+          text1: "Product Deleted",
+          text2: res.data.message,
+        });
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: "error",
+        text1: "Delete Failed",
+        text2: error.message,
+      });
+    }
+  };
+
+  // Filter products based on selected category and search query
+
+  const filteredProducts = products.filter((product) => {
+    const matchesCategory =
+      selectedCategory === "All" || product.category === selectedCategory;
+
+    const matchesSearch =
+      product.productName.toLowerCase().includes(search.toLowerCase()) ||
+      product.brand.toLowerCase().includes(search.toLowerCase());
+
+    return matchesCategory && matchesSearch;
+  });
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.container}>
-        {/* HEADER */}
-        <Text style={styles.header}>Manage Products</Text>
+      {loading ? (
+        <Loader />
+      ) : (
+        <View style={styles.container}>
+          {/* HEADER */}
+          <Text style={styles.header}>Manage Products</Text>
 
-        {/* SEARCH */}
-        <View style={styles.searchBox}>
-          <TextInput
-            placeholder="Search products…"
-            placeholderTextColor={theme.gray}
-            style={styles.input}
-          />
-        </View>
+          {/* SEARCH */}
+          <View style={styles.searchBox}>
+            <TextInput
+              placeholder="Search products..."
+              placeholderTextColor={theme.gray}
+              style={styles.input}
+              value={search}
+              onChangeText={setSearch}
+            />
+          </View>
 
-        {/* FILTERS */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filtersContainer}
-        >
-          {["All", "Outerwear", "Denim", "Knitwear", "Bottoms"].map((f, i) => (
-            <TouchableOpacity
-              key={i}
-              style={[
-                styles.filter,
-                i === 0 && {
-                  backgroundColor: theme.ink,
-                  borderColor: theme.ink,
-                },
-              ]}
+          {/* FILTERS */}
+          {/* FILTERS */}
+          <View
+            style={{
+              backgroundColor: theme.bone,
+              marginTop: 12,
+              paddingBottom: 4,
+            }}
+          >
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filtersContainer}
             >
-              <Text
-                style={[styles.filterText, i === 0 && { color: theme.bone }]}
-              >
-                {f}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
+              {categories.map((category) => (
+                <TouchableOpacity
+                  key={category}
+                  onPress={() => setSelectedCategory(category)}
+                  style={[
+                    styles.filter,
+                    selectedCategory === category && {
+                      backgroundColor: theme.ink,
+                      borderColor: theme.ink,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      selectedCategory === category && {
+                        color: theme.bone,
+                      },
+                    ]}
+                  >
+                    {category}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
 
-        <Text style={styles.meta}>128 products · 6 categories</Text>
+          <Text style={styles.meta}>
+            {filteredProducts.length} products · {categories.length - 1}{" "}
+            categories
+          </Text>
 
-        {/* LIST */}
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
-        >
-          {PRODUCTS.map((p, i) => {
-            const stock = [24, 8, 3, 41, 17, 0][i];
-            const isOut = stock === 0;
+          {/* LIST */}
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingBottom: 100 }}
+          >
+            {filteredProducts.map((p) => {
+              const stock = p.stockQty;
+              const isOut = stock === 0;
 
-            return (
-              <View key={p.id}>
-                {/* CARD */}
-                <View style={styles.card}>
-                  <View style={[styles.image, { backgroundColor: p.color }]} />
+              return (
+                <View key={p.id}>
+                  {/* CARD */}
+                  <View style={styles.card}>
+                    <Image
+                      source={{
+                        uri: p.images?.[0],
+                      }}
+                      style={styles.image}
+                      resizeMode="cover"
+                    />
 
-                  <View style={{ flex: 1 }}>
-                    <View style={styles.rowTop}>
-                      <View>
-                        <Text style={styles.brand}>{p.brand}</Text>
-                        <Text style={styles.name}>{p.name}</Text>
-                      </View>
+                    <View style={{ flex: 1 }}>
+                      <View style={styles.rowTop}>
+                        <View>
+                          <Text style={styles.brand}>{p.brand}</Text>
+                          <Text style={styles.name}>{p.productName}</Text>
+                        </View>
 
-                      <View
-                        style={[
-                          styles.pill,
-                          {
-                            backgroundColor: isOut
-                              ? theme.rust + "22"
-                              : theme.olive + "22",
-                          },
-                        ]}
-                      >
-                        <Text
-                          style={{
-                            color: isOut ? theme.rust : theme.olive,
-                            fontSize: 10,
-                          }}
+                        <View
+                          style={[
+                            styles.pill,
+                            {
+                              backgroundColor: isOut
+                                ? theme.rust + "22"
+                                : theme.olive + "22",
+                            },
+                          ]}
                         >
-                          {isOut ? "Out of Stock" : "Active"}
+                          <Text
+                            style={{
+                              color: isOut ? theme.rust : theme.olive,
+                              fontSize: 10,
+                            }}
+                          >
+                            {isOut ? "Out of Stock" : "Active"}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.rowBottom}>
+                        <Text style={styles.price}>${p.price}</Text>
+                        <Text style={styles.stock}>
+                          Stock:{" "}
+                          <Text style={{ color: theme.ink, fontWeight: "700" }}>
+                            {stock}
+                          </Text>
                         </Text>
                       </View>
-                    </View>
-
-                    <View style={styles.rowBottom}>
-                      <Text style={styles.price}>${p.price}</Text>
-                      <Text style={styles.stock}>
-                        Stock:{" "}
-                        <Text style={{ color: theme.ink, fontWeight: "700" }}>
-                          {stock}
-                        </Text>
-                      </Text>
                     </View>
                   </View>
+
+                  {/* ACTIONS */}
+                  <View style={styles.actions}>
+                    <TouchableOpacity style={styles.editBtn}>
+                      <Text style={styles.actionText}>✏ Edit</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      style={styles.deleteBtn}
+                      onPress={() => DeleteProduct(p.id)}
+                    >
+                      <Text style={styles.deleteText}>🗑 Delete</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
+              );
+            })}
+          </ScrollView>
 
-                {/* ACTIONS */}
-                <View style={styles.actions}>
-                  <TouchableOpacity style={styles.editBtn}>
-                    <Text style={styles.actionText}>✏ Edit</Text>
-                  </TouchableOpacity>
-
-                  <TouchableOpacity style={styles.deleteBtn}>
-                    <Text style={styles.deleteText}>🗑 Delete</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            );
-          })}
-        </ScrollView>
-
-        {/* FLOAT ADD BUTTON */}
-        <TouchableOpacity style={styles.fab}>
-          <Text
-            style={{ fontSize: 26, color: theme.white }}
-            onPress={() => router.push("/acomponents/editprduct")}
-          >
-            ＋
-          </Text>
-        </TouchableOpacity>
-      </View>
+          {/* FLOAT ADD BUTTON */}
+          <TouchableOpacity style={styles.fab}>
+            <Text
+              style={{ fontSize: 26, color: theme.white }}
+              onPress={() => router.push("/acomponents/editprduct")}
+            >
+              ＋
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -215,10 +320,9 @@ const styles = StyleSheet.create({
   },
 
   filtersContainer: {
-    marginVertical: 12,
     paddingHorizontal: 4,
-    paddingRight: 16,
     alignItems: "center",
+    paddingVertical: 0,
   },
 
   filter: {

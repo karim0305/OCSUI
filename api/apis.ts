@@ -1,0 +1,78 @@
+export const baseUrl = "https://ocsb-brown.vercel.app/ocsapi";
+// const baseUrl = "http://localhost:3010/tmaapi";
+
+// AUTH
+export const AuthApi = {
+  Login: `${baseUrl}/auth/login`,
+
+  ForgotPasswordSendOtp: `${baseUrl}/auth/forgot/send-otp`,
+
+  ForgotPasswordVerifyOtp: `${baseUrl}/auth/forgot/verify-otp`,
+
+  ForgotPasswordReset: `${baseUrl}/auth/forgot/reset`,
+};
+
+// USER
+export const UserApi = {
+  addUser: `${baseUrl}/users`,
+
+  getUsers: `${baseUrl}/users`,
+
+  getUser: (id: string) => `${baseUrl}/users/${id}`,
+
+  updateUser: (id: string) => `${baseUrl}/users/${id}`,
+
+  deleteUser: (id: string) => `${baseUrl}/users/${id}`,
+};
+
+// PRODUCT
+export const ProductApi = {
+  createProduct: `${baseUrl}/products`,
+
+  getProducts: `${baseUrl}/products`,
+
+  getProductById: (id: string) => `${baseUrl}/products/${id}`,
+
+  updateProduct: (id: string) => `${baseUrl}/products/${id}`,
+
+  deleteProduct: (id: string) => `${baseUrl}/products/${id}`,
+};
+
+// CART
+export const CartApi = {
+  createCart: `${baseUrl}/cart`,
+
+  getCarts: `${baseUrl}/cart`,
+
+  getCartById: (id: string) => `${baseUrl}/cart/${id}`,
+
+  updateCart: (id: string) => `${baseUrl}/cart/${id}`,
+
+  deleteCart: (id: string) => `${baseUrl}/cart/${id}`,
+};
+
+// WISHLIST
+export const WishlistApi = {
+  createWishlist: `${baseUrl}/wishlist`,
+
+  getWishlists: `${baseUrl}/wishlist`,
+
+  getWishlistById: (id: string) => `${baseUrl}/wishlist/${id}`,
+
+  updateWishlist: (id: string) => `${baseUrl}/wishlist/${id}`,
+
+  deleteWishlist: (id: string) => `${baseUrl}/wishlist/${id}`,
+};
+
+// ORDER
+export const OrderApi = {
+  createOrder: `${baseUrl}/orders`,
+
+  getOrders: `${baseUrl}/orders`,
+
+  getOrderById: (id: string) => `${baseUrl}/orders/${id}`,
+
+  updateOrder: (id: string) => `${baseUrl}/orders/${id}`,
+
+  deleteOrder: (id: string) => `${baseUrl}/orders/${id}`,
+};
