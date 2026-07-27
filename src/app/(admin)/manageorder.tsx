@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { AdminOrder, Order } from "@/types";
+import axios from "axios";
+import { useEffect, useState } from "react";
 import {
   FlatList,
   ScrollView,
@@ -7,7 +9,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Dropdown } from "react-native-element-dropdown";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { OrderApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -76,8 +80,135 @@ const FILTERS = [
   "Cancelled",
 ];
 
+const STATUS_OPTIONS = [
+  { label: "Confirmed", value: "Confirmed" },
+  { label: "Processing", value: "Processing" },
+  { label: "In Transit", value: "In Transit" },
+  { label: "Delivered", value: "Delivered" },
+  { label: "Cancelled", value: "Cancelled" },
+];
+
 export default function AdminOrdersScreen() {
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+
+  const [loading, setLoading] = useState(true);
   const [active, setActive] = useState("All");
+
+  const formatStatus = (status: string): AdminOrder["status"] => {
+    switch (status.toLowerCase()) {
+      case "pending":
+        return "Confirmed";
+
+      case "processing":
+        return "Processing";
+
+      case "shipped":
+        return "In Transit";
+
+      case "delivered":
+        return "Delivered";
+
+      case "cancelled":
+        return "Cancelled";
+
+      default:
+        return "Confirmed";
+    }
+  };
+
+  const getStatusColor = (status: AdminOrder["status"]) => {
+    switch (status) {
+      case "Confirmed":
+        return "#3B4A63";
+
+      case "Processing":
+        return "#A8825C";
+
+      case "In Transit":
+        return "#B5532A";
+
+      case "Delivered":
+        return "#5C5F4D";
+
+      case "Cancelled":
+        return "#8A8680";
+
+      default:
+        return "#8A8680";
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+
+      const res = await axios.get(OrderApi.getOrders);
+
+      if (res.data.success) {
+        const data: AdminOrder[] = res.data.data.map((order: Order) => {
+          const status = formatStatus(order.orderStatus);
+
+          return {
+            id: order._id,
+            name: order.shippingAddress.fullName,
+            date: new Date(order.createdAt).toLocaleDateString(),
+            items: `${order.items.length} items`,
+            price: order.totalAmount,
+            status,
+            color: getStatusColor(status),
+          };
+        });
+
+        setOrders(data);
+      }
+    } catch (error: any) {
+      console.log(error.response?.data || error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const filteredOrders =
+    active === "All"
+      ? orders
+      : orders.filter((order) => order.status === active);
+
+  const updateOrderStatus = async (
+    id: string,
+    status: AdminOrder["status"],
+  ) => {
+    try {
+      const backendStatus = {
+        Confirmed: "pending",
+        Processing: "Processing",
+        "In Transit": "shipped",
+        Delivered: "delivered",
+        Cancelled: "cancelled",
+      }[status];
+
+      await axios.patch(OrderApi.updateOrder(id), {
+        orderStatus: backendStatus,
+      });
+
+      setOrders((prev) =>
+        prev.map((order) =>
+          order.id === id
+            ? {
+                ...order,
+                status,
+                color: getStatusColor(status),
+              }
+            : order,
+        ),
+      );
+    } catch (error: any) {
+      console.log(error.response?.data || error.message);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -86,11 +217,23 @@ export default function AdminOrdersScreen() {
         <Text style={styles.title}>Manage Orders</Text>
 
         <Text style={styles.subText}>
-          1,248 total orders · 42 require action
+          {orders.length} total orders ·{" "}
+          {
+            orders.filter(
+              (order) =>
+                order.status === "Confirmed" || order.status === "Processing",
+            ).length
+          }{" "}
+          require action
         </Text>
 
         {/* FILTERS */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filtersContainer}
+          style={{ maxHeight: 46, marginTop: 6, marginBottom: 10 }} // <-- ye add karein
+        >
           <View style={styles.filterRow}>
             {FILTERS.map((f) => (
               <TouchableOpacity
@@ -113,7 +256,7 @@ export default function AdminOrdersScreen() {
 
         {/* ORDERS */}
         <FlatList
-          data={ORDERS}
+          data={filteredOrders}
           keyExtractor={(item) => item.id}
           contentContainerStyle={{ paddingBottom: 30 }}
           renderItem={({ item }) => (
@@ -146,9 +289,19 @@ export default function AdminOrdersScreen() {
               <View style={styles.bottom}>
                 <Text style={styles.price}>${item.price}</Text>
 
-                <TouchableOpacity style={styles.dropdown}>
-                  <Text style={styles.dropdownText}>Update Status ▾</Text>
-                </TouchableOpacity>
+                <View>
+                  <Dropdown
+                    style={styles.dropdown}
+                    data={STATUS_OPTIONS}
+                    labelField="label"
+                    valueField="value"
+                    value={item.status}
+                    placeholder="Update Status"
+                    onChange={(selected) => {
+                      updateOrderStatus(item.id, selected.value);
+                    }}
+                  />
+                </View>
               </View>
             </View>
           )}
@@ -164,7 +317,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.bone,
-    paddingHorizontal: 10,
+    paddingHorizontal: 5,
     paddingTop: 12,
   },
 
@@ -184,19 +337,8 @@ const styles = StyleSheet.create({
   filterRow: {
     flexDirection: "row",
     gap: 8,
-    paddingVertical: 10,
-  },
-
-  filterChip: {
-    minHeight: 36,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: theme.line,
-    backgroundColor: theme.white,
-    justifyContent: "center",
-    alignItems: "center",
-    marginVertical: 4,
+    paddingVertical: 0,
+    alignItems: "center", // add this
   },
 
   filterActive: {
@@ -279,17 +421,36 @@ const styles = StyleSheet.create({
   },
 
   dropdown: {
-    borderWidth: 1.5,
+    width: 160,
+    height: 45,
+    borderWidth: 1,
     borderColor: theme.line,
-    paddingVertical: 7,
+    borderRadius: 6,
     paddingHorizontal: 10,
-    borderRadius: 5,
-    backgroundColor: theme.bone,
+    backgroundColor: theme.white,
   },
 
   dropdownText: {
     fontSize: 11.5,
     fontWeight: "600",
     color: theme.ink,
+  },
+  filterChip: {
+    minHeight: 30,
+    paddingVertical: 6,
+    paddingHorizontal: 18,
+    marginRight: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: theme.line,
+    backgroundColor: theme.white,
+
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  filtersContainer: {
+    paddingHorizontal: 4,
+    alignItems: "center",
+    paddingVertical: 0,
   },
 });

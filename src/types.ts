@@ -15,3 +15,60 @@ export default interface Producttype {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  price: number;
+  quantity: number;
+  size: string;
+  color: string;
+  _id: string;
+}
+export interface ShippingAddress {
+  fullName: string;
+  phone: string;
+  city: string;
+  address: string;
+  postalCode: string;
+}
+
+export type OrderStatus =
+  | "pending"
+  | "Processing"
+  | "processing"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
+
+export interface OrderItem {
+  _id: string;
+  productId: string;
+  productName: string;
+  price: number;
+  quantity: number;
+  size: string;
+  color: string;
+}
+
+export interface Order {
+  _id: string;
+  userId: string;
+  items: OrderItem[];
+  totalAmount: number;
+  orderStatus: OrderStatus;
+  paymentStatus: string;
+  shippingAddress: ShippingAddress;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminOrder {
+  id: string;
+  name: string;
+  date: string;
+  items: string;
+  price: number;
+  status: "Confirmed" | "Processing" | "In Transit" | "Delivered" | "Cancelled";
+  color: string;
+}

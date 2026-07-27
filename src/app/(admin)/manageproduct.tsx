@@ -1,10 +1,10 @@
 import Loader from "@/components/Loader";
 import Product from "@/types";
 import axios from "axios";
-import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   Image,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,6 +15,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { ProductApi } from "../../../api/apis";
+import AdminAddProductScreen from "../acomponents/editprduct";
+import AdminUpdateProductScreen from "../acomponents/updateprduct";
 
 const theme = {
   ink: "#1C1B1A",
@@ -31,21 +33,11 @@ export default function AdminProducts() {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [showUpdateProduct, setShowUpdateProduct] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        setLoading(true);
-
-        const data = await GetProducts();
-        setProducts(data);
-      } catch (error) {
-        console.log(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchProducts();
   }, []);
 
@@ -77,6 +69,18 @@ export default function AdminProducts() {
     } catch (err: any) {
       console.error("❌ Error fetching products:", err.message);
       return [];
+    }
+  };
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+
+      const data = await GetProducts();
+      setProducts(data);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLoading(false);
     }
   };
   const categories = [
@@ -253,7 +257,13 @@ export default function AdminProducts() {
 
                   {/* ACTIONS */}
                   <View style={styles.actions}>
-                    <TouchableOpacity style={styles.editBtn}>
+                    <TouchableOpacity
+                      style={styles.editBtn}
+                      onPress={() => {
+                        setSelectedProduct(p);
+                        setShowUpdateProduct(true);
+                      }}
+                    >
                       <Text style={styles.actionText}>✏ Edit</Text>
                     </TouchableOpacity>
 
@@ -271,15 +281,51 @@ export default function AdminProducts() {
 
           {/* FLOAT ADD BUTTON */}
           <TouchableOpacity style={styles.fab}>
-            <Text
+            {/* <Text
               style={{ fontSize: 26, color: theme.white }}
               onPress={() => router.push("/acomponents/editprduct")}
+            >
+              ＋
+            </Text> */}
+
+            <Text
+              style={{ fontSize: 26, color: theme.white }}
+              onPress={() => setShowAddProduct(true)}
             >
               ＋
             </Text>
           </TouchableOpacity>
         </View>
       )}
+
+      {/* ADD PRODUCT MODAL */}
+      <Modal
+        visible={showAddProduct}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowAddProduct(false)}
+      >
+        <AdminAddProductScreen
+          onClose={() => setShowAddProduct(false)}
+          fetchProducts={fetchProducts}
+        />
+      </Modal>
+      {/* UPDATE PRODUCT MODAL */}
+      <Modal
+        visible={showUpdateProduct}
+        animationType="slide"
+        presentationStyle="fullScreen"
+        onRequestClose={() => setShowUpdateProduct(false)}
+      >
+        <AdminUpdateProductScreen
+          product={selectedProduct}
+          onClose={() => {
+            setShowUpdateProduct(false);
+            setSelectedProduct(null);
+          }}
+          fetchProducts={fetchProducts}
+        />
+      </Modal>
     </SafeAreaView>
   );
 }

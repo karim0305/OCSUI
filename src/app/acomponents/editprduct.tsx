@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import axios from "axios";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
 import { useState } from "react";
+
 import {
   ActivityIndicator,
   Alert,
@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 
+import Toast from "react-native-toast-message";
 import { ProductApi } from "../../../api/apis";
 
 const theme = {
@@ -60,8 +61,15 @@ interface ImageAsset {
   mimeType?: string;
   fileName?: string | null;
 }
+interface Props {
+  onClose: () => void;
+  fetchProducts: () => void;
+}
 
-export default function AdminAddProductScreen() {
+export default function AdminAddProductScreen({
+  onClose,
+  fetchProducts,
+}: Props) {
   const [form, setForm] = useState<ProductForm>({
     productName: "",
     brand: "",
@@ -232,12 +240,16 @@ export default function AdminAddProductScreen() {
       const response = await axios.post(ProductApi.createProduct, payload);
 
       if (response.data.success) {
-        Alert.alert("Success", "Product created", [
-          {
-            text: "OK",
-            onPress: () => router.back(),
-          },
-        ]);
+        if (response.data.success) {
+          await fetchProducts();
+          onClose();
+        }
+
+        Toast.show({
+          type: "success",
+          text1: "Product Created",
+          text2: response.data.message,
+        });
         console.log("Cloudinary Response:", response.data);
       }
     } catch (error: any) {
@@ -286,7 +298,7 @@ export default function AdminAddProductScreen() {
       {/* HEADER */}
 
       <View style={styles.headerRow}>
-        <TouchableOpacity onPress={() => router.back()}>
+        <TouchableOpacity onPress={() => onClose()}>
           <Ionicons name="arrow-back" size={22} color={theme.ink} />
         </TouchableOpacity>
 
@@ -537,7 +549,7 @@ export default function AdminAddProductScreen() {
             },
           ]}
           disabled={saving}
-          onPress={() => createProduct(false)}
+          onPress={() => onClose()}
         >
           {saving ? (
             <ActivityIndicator color={theme.rust} />
@@ -550,7 +562,7 @@ export default function AdminAddProductScreen() {
                 },
               ]}
             >
-              SAVE AS DRAFT
+              BACK
             </Text>
           )}
         </TouchableOpacity>
