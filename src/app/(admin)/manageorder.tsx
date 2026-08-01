@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Dropdown } from "react-native-element-dropdown";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Toast from "react-native-toast-message";
 import { OrderApi } from "../../../api/apis";
 
 const theme = {
@@ -205,6 +206,11 @@ export default function AdminOrdersScreen() {
             : order,
         ),
       );
+      Toast.show({
+        type: "success",
+        text1: `${status}`,
+        text2: `Order status updated successfully.`,
+      });
     } catch (error: any) {
       console.log(error.response?.data || error.message);
     }

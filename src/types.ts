@@ -1,6 +1,7 @@
 export default interface Producttype {
   id: string;
   productName: string;
+  productCode: string;
   brand: string;
   category: string;
   description: string;
@@ -9,6 +10,7 @@ export default interface Producttype {
   sizes: string[];
   colors: string[];
   images: string[];
+  status: "active" | "inactive";
   isNewArrival: boolean;
   isFeatured: boolean;
   isPublished: boolean;
@@ -56,6 +58,7 @@ export interface Order {
   userId: string;
   items: OrderItem[];
   totalAmount: number;
+  ammountType: string;
   orderStatus: OrderStatus;
   paymentStatus: string;
   shippingAddress: ShippingAddress;

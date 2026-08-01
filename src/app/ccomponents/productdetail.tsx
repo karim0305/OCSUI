@@ -1,13 +1,21 @@
-import { router } from "expo-router";
-import { useState } from "react";
+import Product from "@/types"; // adjust path to your actual types file
+import { Ionicons } from "@expo/vector-icons";
+import axios from "axios";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 
 import {
+  ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ProductApi } from "../../../api/apis"; // adjust path to your actual constants file
+import { useCart } from "../../hooks/useCart"; // adjust path to where you saved useCart
 
 const theme = {
   ink: "#1C1B1A",
@@ -19,133 +27,283 @@ const theme = {
   olive: "#5B5A4E",
 };
 
-export default function ProductDetailScreen() {
-  const [selectedSize, setSelectedSize] = useState("M");
-  const [selectedColor, setSelectedColor] = useState("#3B4A63");
+/* ---------------- API CALL ---------------- */
 
-  const sizes = ["S", "M", "L", "XL"];
-  const colors = ["#3B4A63", "#373733", "#8B6F4E"];
+const GetProductById = async (id: string): Promise<Product | null> => {
+  try {
+    const res = await axios.get(ProductApi.getProductById(id));
+
+    if (res.data.success) {
+      const match = res.data.data;
+      if (!match) return null;
+
+      return {
+        id: match._id || id,
+        productName: match.productName || "",
+        brand: match.brand || "",
+        category: match.category || "",
+        description: match.description || "",
+        price: match.price || 0,
+        stockQty: match.stockQty || 0,
+        sizes: Array.isArray(match.sizes) ? match.sizes : [],
+        colors: Array.isArray(match.colors) ? match.colors : [],
+        images: Array.isArray(match.images) ? match.images : [],
+        isNewArrival: match.isNewArrival ?? false,
+        isFeatured: match.isFeatured ?? false,
+        isPublished: match.isPublished ?? false,
+        createdAt: match.createdAt || "",
+        updatedAt: match.updatedAt || "",
+      };
+    }
+
+    return null;
+  } catch (err: any) {
+    console.error("❌ Error fetching product:", err.message);
+    return null;
+  }
+};
+
+/* ---------------- COMPONENT ---------------- */
+
+export default function ProductDetailScreen() {
+  const insets = useSafeAreaInsets();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { addToCart, addingToCart } = useCart();
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const [selectedColor, setSelectedColor] = useState<string | null>(null);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  useEffect(() => {
+    (async () => {
+      if (!id) {
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      const data = await GetProductById(id);
+      setProduct(data);
+
+      if (data?.sizes?.length) setSelectedSize(data.sizes[0]);
+      if (data?.colors?.length) setSelectedColor(data.colors[0]);
+
+      setLoading(false);
+    })();
+  }, [id]);
+
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color={theme.rust} />
+      </View>
+    );
+  }
+
+  if (!product) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <Text style={{ color: theme.gray, fontSize: 14 }}>
+          Product not found.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ marginTop: 12 }}
+        >
+          <Text style={{ color: theme.rust, fontWeight: "700" }}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const handleAddToCart = () => {
+    addToCart({
+      productId: product.id,
+      productName: product.productName,
+      price: product.price,
+      quantity: 1,
+      size: selectedSize || undefined,
+      color: selectedColor || undefined,
+    });
+  };
 
   return (
     <View style={styles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Product Image Area */}
         <View style={styles.hero}>
-          <Text style={styles.heroPlaceholder}>🧥</Text>
+          {product.images?.[activeImageIndex] ? (
+            <Image
+              source={{ uri: product.images[activeImageIndex] }}
+              style={styles.heroImage}
+              resizeMode="cover"
+            />
+          ) : (
+            <Text style={styles.heroPlaceholder}>🧥</Text>
+          )}
 
-          <View style={styles.topActions}>
+          <View style={[styles.topActions, { top: insets.top + 10 }]}>
             <TouchableOpacity
               style={styles.circleBtn}
               onPress={() => router.back()}
             >
-              <Text>←</Text>
+              <Ionicons name="arrow-back" size={18} color={theme.ink} />
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.circleBtn}>
-              <Text>♡</Text>
+              <Ionicons name="heart-outline" size={18} color={theme.ink} />
             </TouchableOpacity>
           </View>
 
-          <View style={styles.newTag}>
-            <Text style={styles.newText}>NEW</Text>
-          </View>
+          {product.isNewArrival && (
+            <View style={[styles.newTag, { top: insets.top + 10 }]}>
+              <Text style={styles.newText}>NEW</Text>
+            </View>
+          )}
 
-          <View style={styles.dots}>
-            <View style={[styles.dot, styles.activeDot]} />
-            <View style={styles.dot} />
-            <View style={styles.dot} />
-            <View style={styles.dot} />
-          </View>
+          {product.images?.length > 1 && (
+            <View style={styles.dots}>
+              {product.images.map((_, i) => (
+                <TouchableOpacity
+                  key={i}
+                  onPress={() => setActiveImageIndex(i)}
+                >
+                  <View
+                    style={[
+                      styles.dot,
+                      i === activeImageIndex && styles.activeDot,
+                    ]}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Content */}
         <View style={styles.content}>
           <View style={styles.titleRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.brand}>Wolfgang</Text>
-
-              <Text style={styles.productName}>Selvedge Raw Denim Jacket</Text>
+              {!!product.brand && (
+                <Text style={styles.brand}>{product.brand}</Text>
+              )}
+              <Text style={styles.productName}>{product.productName}</Text>
             </View>
 
-            <Text style={styles.price}>$112.00</Text>
+            <Text style={styles.price}>Rs {product.price}</Text>
           </View>
-
-          {/* Rating */}
-          <View style={styles.ratingRow}>
-            <Text style={styles.star}>★★★★★</Text>
-            <Text style={styles.reviewText}>4.8 (236 reviews)</Text>
-          </View>
-
-          <View style={styles.divider} />
 
           {/* Sizes */}
-          <Text style={styles.sectionLabel}>SELECT SIZE</Text>
-
-          <View style={styles.sizeRow}>
-            {sizes.map((size) => {
-              const active = selectedSize === size;
-
-              return (
-                <TouchableOpacity
-                  key={size}
-                  onPress={() => setSelectedSize(size)}
-                  style={[styles.sizeBtn, active && styles.activeSizeBtn]}
-                >
-                  <Text
-                    style={[styles.sizeText, active && styles.activeSizeText]}
-                  >
-                    {size}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
+          {product.sizes?.length > 0 && (
+            <>
+              <View style={styles.divider} />
+              <Text style={styles.sectionLabel}>SELECT SIZE</Text>
+              <View style={styles.sizeRow}>
+                {product.sizes.map((size) => {
+                  const active = selectedSize === size;
+                  return (
+                    <TouchableOpacity
+                      key={size}
+                      onPress={() => setSelectedSize(size)}
+                      style={[styles.sizeBtn, active && styles.activeSizeBtn]}
+                    >
+                      <Text
+                        style={[
+                          styles.sizeText,
+                          active && styles.activeSizeText,
+                        ]}
+                      >
+                        {size}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </>
+          )}
 
           {/* Colors */}
-          <Text style={[styles.sectionLabel, { marginTop: 20 }]}>
-            SELECT COLOR
-          </Text>
-
-          <View style={styles.colorRow}>
-            {colors.map((color) => (
-              <TouchableOpacity
-                key={color}
-                onPress={() => setSelectedColor(color)}
-                style={[
-                  styles.colorOuter,
-                  selectedColor === color && {
-                    borderColor: theme.rust,
-                  },
-                ]}
-              >
-                <View
-                  style={[styles.colorCircle, { backgroundColor: color }]}
-                />
-              </TouchableOpacity>
-            ))}
-          </View>
+          {product.colors?.length > 0 && (
+            <>
+              <Text style={[styles.sectionLabel, { marginTop: 20 }]}>
+                SELECT COLOR
+              </Text>
+              <View style={styles.colorRow}>
+                {product.colors.map((color) => (
+                  <TouchableOpacity
+                    key={color}
+                    onPress={() => setSelectedColor(color)}
+                    style={[
+                      styles.colorOuter,
+                      selectedColor === color && {
+                        borderColor: theme.rust,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[styles.colorCircle, { backgroundColor: color }]}
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </>
+          )}
 
           {/* Description */}
-          <View style={{ marginTop: 22 }}>
-            <Text style={styles.sectionLabel}>DESCRIPTION</Text>
+          {!!product.description && (
+            <View style={{ marginTop: 22 }}>
+              <Text style={styles.sectionLabel}>DESCRIPTION</Text>
+              <Text style={styles.description}>{product.description}</Text>
+            </View>
+          )}
 
-            <Text style={styles.description}>
-              Crafted from 13oz Japanese selvedge denim, this jacket is built to
-              fade beautifully with wear. Reinforced stitching at stress points,
-              antique brass hardware.
+          {/* Stock */}
+          <View style={{ marginTop: 14 }}>
+            <Text
+              style={{
+                fontSize: 12,
+                color: product.stockQty > 0 ? theme.olive : theme.rust,
+                fontWeight: "600",
+              }}
+            >
+              {product.stockQty > 0
+                ? `In stock (${product.stockQty} available)`
+                : "Out of stock"}
             </Text>
           </View>
         </View>
       </ScrollView>
 
       {/* Bottom CTA */}
-      <View style={styles.footer}>
-        <TouchableOpacity style={styles.cartBtn}>
-          <Text style={{ fontSize: 20 }}>👜</Text>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>
+        <TouchableOpacity
+          style={styles.cartBtn}
+          onPress={() => router.push("/(customer)/cart")}
+        >
+          <Ionicons name="bag-outline" size={22} color={theme.ink} />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.addToCart}>
-          <Text style={styles.addToCartText}>ADD TO CART · $112.00</Text>
+        <TouchableOpacity
+          style={[
+            styles.addToCart,
+            (product.stockQty === 0 || addingToCart) && {
+              backgroundColor: theme.gray,
+            },
+          ]}
+          disabled={product.stockQty === 0 || addingToCart}
+          onPress={handleAddToCart}
+        >
+          {addingToCart ? (
+            <ActivityIndicator size="small" color={theme.white} />
+          ) : (
+            <Text style={styles.addToCartText}>
+              {product.stockQty === 0
+                ? "OUT OF STOCK"
+                : `ADD TO CART · Rs ${product.price}`}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -158,12 +316,19 @@ const styles = StyleSheet.create({
     backgroundColor: theme.bone,
   },
 
+  centered: { alignItems: "center", justifyContent: "center" },
+
   hero: {
     height: 380,
     backgroundColor: "#3B4A63",
     alignItems: "center",
     justifyContent: "center",
     position: "relative",
+  },
+
+  heroImage: {
+    width: "100%",
+    height: "100%",
   },
 
   heroPlaceholder: {
@@ -173,7 +338,6 @@ const styles = StyleSheet.create({
 
   topActions: {
     position: "absolute",
-    top: 16,
     left: 18,
     right: 18,
     flexDirection: "row",
@@ -191,7 +355,6 @@ const styles = StyleSheet.create({
 
   newTag: {
     position: "absolute",
-    top: 16,
     right: 65,
     backgroundColor: theme.rust,
     paddingHorizontal: 8,
@@ -254,23 +417,6 @@ const styles = StyleSheet.create({
     marginLeft: 10,
   },
 
-  ratingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 10,
-  },
-
-  star: {
-    color: theme.rust,
-    fontSize: 14,
-  },
-
-  reviewText: {
-    marginLeft: 8,
-    fontSize: 12.5,
-    color: theme.gray,
-  },
-
   divider: {
     height: 1,
     backgroundColor: theme.line,
@@ -287,6 +433,7 @@ const styles = StyleSheet.create({
   sizeRow: {
     flexDirection: "row",
     marginTop: 10,
+    flexWrap: "wrap",
   },
 
   sizeBtn: {
@@ -299,6 +446,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: 10,
+    marginBottom: 10,
   },
 
   activeSizeBtn: {
@@ -318,6 +466,7 @@ const styles = StyleSheet.create({
   colorRow: {
     flexDirection: "row",
     marginTop: 10,
+    flexWrap: "wrap",
   },
 
   colorOuter: {
@@ -329,6 +478,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     marginRight: 10,
+    marginBottom: 10,
   },
 
   colorCircle: {
@@ -347,7 +497,8 @@ const styles = StyleSheet.create({
   footer: {
     flexDirection: "row",
     gap: 12,
-    padding: 22,
+    paddingHorizontal: 22,
+    paddingTop: 22,
     borderTopWidth: 1,
     borderTopColor: theme.line,
     backgroundColor: theme.white,

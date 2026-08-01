@@ -1,6 +1,8 @@
 import { router } from "expo-router/build/global-state/router";
+import { useState } from "react";
 
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -39,15 +41,42 @@ const orders = [
   },
 ];
 
-const menu = [
-  { title: "Account Settings", icon: "👤" },
-  { title: "Saved Addresses", icon: "📍" },
-  { title: "Payment Methods", icon: "💳" },
-  { title: "Notifications", icon: "🔔" },
-  { title: "Log Out", icon: "🚪" },
-];
-
 export default function AccountScreen() {
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const handleLogout = () => {
+    Alert.alert(
+      "Log Out",
+      "Are you sure you want to log out?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Log Out",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setLoggingOut(true);
+
+              // TODO: yahan real auth clear logic aayega
+              // e.g. await AsyncStorage.removeItem("authToken");
+              // ya auth context se logout() call karein
+
+              // TODO: clear admin session/token here
+              router.replace("/login");
+              // apni actual login route se replace karein
+            } catch (err: any) {
+              console.error("❌ Error logging out:", err.message);
+              Alert.alert("Error", "Something went wrong while logging out.");
+            } finally {
+              setLoggingOut(false);
+            }
+          },
+        },
+      ],
+      { cancelable: true },
+    );
+  };
+
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
       {/* HEADER */}
@@ -110,17 +139,58 @@ export default function AccountScreen() {
 
       {/* MENU */}
       <View style={styles.menu}>
-        {menu.map((m, i) => (
-          <TouchableOpacity key={i} style={styles.menuItem}>
-            <Text style={styles.menuIcon}>{m.icon}</Text>
-            <Text style={styles.menuText}>{m.title}</Text>
-            <Text style={styles.chevron}>›</Text>
-          </TouchableOpacity>
-        ))}
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/ccomponents/accountsetting")}
+        >
+          <Text style={styles.menuIcon}>👤</Text>
+          <Text style={styles.menuText}>Account Settings</Text>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/")}
+        >
+          <Text style={styles.menuIcon}>📍</Text>
+          <Text style={styles.menuText}>Saved Addresses</Text>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/")}
+        >
+          <Text style={styles.menuIcon}>💳</Text>
+          <Text style={styles.menuText}>Payment Methods</Text>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={() => router.push("/")}
+        >
+          <Text style={styles.menuIcon}>🔔</Text>
+          <Text style={styles.menuText}>Notifications</Text>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.menuItem}
+          onPress={handleLogout}
+          disabled={loggingOut}
+        >
+          <Text style={styles.menuIcon}>🚪</Text>
+          <Text style={[styles.menuText, { color: theme.rust }]}>
+            {loggingOut ? "Logging out..." : "Log Out"}
+          </Text>
+          <Text style={styles.chevron}>›</Text>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
 }
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,

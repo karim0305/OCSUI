@@ -44,11 +44,13 @@ const MAX_IMAGES = 5;
 
 interface ProductForm {
   productName: string;
+  productCode: string;
   brand: string;
   category: string;
   description: string;
   price: string;
   stockQty: string;
+  status: "active" | "inactive";
 }
 
 interface ToggleState {
@@ -75,11 +77,13 @@ export default function AdminUpdateProductScreen({
 }: Props) {
   const [form, setForm] = useState<ProductForm>({
     productName: "",
+    productCode: "",
     brand: "",
     category: "",
     description: "",
     price: "",
     stockQty: "",
+    status: "inactive",
   });
 
   const [images, setImages] = useState<ImageAsset[]>([]);
@@ -208,11 +212,13 @@ export default function AdminUpdateProductScreen({
 
     setForm({
       productName: product.productName,
+      productCode: product.productCode ?? "",
       brand: product.brand,
       category: product.category,
       description: product.description,
       price: String(product.price),
       stockQty: String(product.stockQty),
+      status: product.status === "active" ? "active" : "inactive",
     });
 
     setSelectedSizes(product.sizes);
@@ -251,6 +257,7 @@ export default function AdminUpdateProductScreen({
 
       const payload = {
         productName: form.productName,
+        productCode: form.productCode,
         brand: form.brand,
         category: form.category,
         description: form.description,
@@ -262,6 +269,7 @@ export default function AdminUpdateProductScreen({
         isNewArrival: toggle.newArrival,
         isFeatured: toggle.feature,
         isPublished: publish,
+        status: form.status,
       };
 
       const response = await axios.patch(
@@ -392,6 +400,13 @@ export default function AdminUpdateProductScreen({
           value={form.productName}
           onChangeText={(text) => updateField("productName", text)}
           placeholder="e.g. Selvedge Raw Denim Jacket"
+        />
+
+        <Input
+          label="Product Code"
+          value={form.productCode}
+          onChangeText={(text) => updateField("productCode", text)}
+          placeholder="e.g. SEL-001"
         />
 
         <View
@@ -550,6 +565,18 @@ export default function AdminUpdateProductScreen({
             setToggle((prev) => ({
               ...prev,
               active: !prev.active,
+            }))
+          }
+        />
+
+        {/* NEW: STATUS TOGGLE -> passes "active" | "inactive" to backend */}
+        <ToggleRow
+          label="Status"
+          value={form.status === "active"}
+          onChange={() =>
+            setForm((prev) => ({
+              ...prev,
+              status: prev.status === "active" ? "inactive" : "active",
             }))
           }
         />

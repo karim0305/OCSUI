@@ -1,7 +1,9 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import axios from "axios";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { CartApi, OrderApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -21,42 +24,114 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
+const USER_ID = "65f123456789abcd12345671";
+
 const methods = [
   {
     name: "Credit / Debit Card",
     icon: "credit-card",
     sub: "Visa, Mastercard, Amex",
   },
-  {
-    name: "Stripe",
-    icon: "credit-card",
-    sub: "Pay securely via Stripe",
-  },
-  {
-    name: "PayPal",
-    icon: "credit-card",
-    sub: "Linked: amelia@mail.com",
-  },
-  {
-    name: "Cash on Delivery",
-    icon: "dollar-sign",
-    sub: "Pay when it arrives",
-  },
+  { name: "Stripe", icon: "credit-card", sub: "Pay securely via Stripe" },
+  { name: "PayPal", icon: "credit-card", sub: "Linked: amelia@mail.com" },
+  { name: "Cash on Delivery", icon: "dollar-sign", sub: "Pay when it arrives" },
 ];
 
 export default function PaymentScreen() {
   const [selected, setSelected] = useState(0);
+  const [placing, setPlacing] = useState(false);
+
+  const {
+    cartId,
+    items,
+    totalAmount,
+    fullName,
+    phone,
+    city,
+    address,
+    postalCode,
+  } = useLocalSearchParams<{
+    cartId: string;
+    items: string;
+    totalAmount: string;
+    fullName: string;
+    phone: string;
+    city: string;
+    address: string;
+    postalCode: string;
+  }>();
+
+  const parsedItems = items ? JSON.parse(items) : [];
+  const total = Number(totalAmount) || 0;
+
+  const placeOrder = async () => {
+    if (placing) return;
+    setPlacing(true);
+
+    try {
+      const orderItems = parsedItems.map((item: any) => ({
+        productId:
+          typeof item.productId === "object"
+            ? item.productId._id
+            : item.productId,
+        productName: item.productName,
+        price: item.price,
+        quantity: item.quantity,
+        size: item.size,
+        color: item.color,
+      }));
+
+      const payload = {
+        userId: USER_ID,
+        items: orderItems,
+        totalAmount: total,
+        orderStatus: "pending",
+        paymentStatus: "pending",
+        shippingAddress: {
+          fullName,
+          phone,
+          city,
+          address,
+          postalCode,
+        },
+      };
+
+      const res = await axios.post(OrderApi.createOrder, payload);
+
+      if (res.data.success) {
+        if (cartId) {
+          try {
+            await axios.patch(CartApi.updateCart(cartId), { items: [] });
+          } catch (clearErr: any) {
+            console.error("⚠️ Cart clear failed:", clearErr.message);
+          }
+        }
+
+        router.push({
+          pathname: "/ccomponents/orderconfirmation",
+          params: {
+            orderId: res.data.data._id,
+            orderNumber: res.data.data._id,
+            totalAmount: String(total),
+          },
+        });
+      } else {
+        console.error("❌ Order failed:", res.data.message);
+      }
+    } catch (err: any) {
+      console.error("❌ Error placing order:", err.message);
+    } finally {
+      setPlacing(false);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
       <View style={styles.headerRow}>
         <TouchableOpacity style={styles.left} onPress={() => router.back()}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-
         <Text style={styles.headerTitle}>Payment Method</Text>
-
         <View style={styles.right} />
       </View>
 
@@ -64,11 +139,18 @@ export default function PaymentScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 30 }}
       >
+        <View style={styles.progressRow}>
+          <Step number="1" title="Address" completed />
+          <Line completed />
+          <Step number="2" title="Payment" active />
+          <Line />
+          <Step number="3" title="Review" />
+        </View>
+
         <Text style={styles.sectionTitle}>CHOOSE PAYMENT OPTION</Text>
 
         {methods.map((item, index) => {
           const active = selected === index;
-
           return (
             <TouchableOpacity
               key={item.name}
@@ -82,17 +164,14 @@ export default function PaymentScreen() {
                   color={active ? theme.white : theme.ink}
                 />
               </View>
-
               <View style={styles.methodInfo}>
                 <Text style={[styles.methodName, active && styles.activeText]}>
                   {item.name}
                 </Text>
-
                 <Text style={[styles.methodSub, active && styles.activeSub]}>
                   {item.sub}
                 </Text>
               </View>
-
               <View style={[styles.radio, active && styles.activeRadio]}>
                 {active && <View style={styles.radioDot} />}
               </View>
@@ -100,46 +179,94 @@ export default function PaymentScreen() {
           );
         })}
 
-        {/* Card Inputs */}
-
-        <View style={styles.inputs}>
-          <TextInput style={styles.input} defaultValue="4242 4242 4242 4242" />
-
-          <View style={styles.inputRow}>
+        {selected !== 3 && (
+          <View style={styles.inputs}>
             <TextInput
-              style={[styles.input, { flex: 1 }]}
-              defaultValue="08 / 28"
+              style={styles.input}
+              defaultValue="4242 4242 4242 4242"
             />
-
-            <TextInput style={[styles.input, { flex: 1 }]} defaultValue="•••" />
+            <View style={styles.inputRow}>
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                defaultValue="08 / 28"
+              />
+              <TextInput
+                style={[styles.input, { flex: 1 }]}
+                defaultValue="•••"
+              />
+            </View>
+            <TextInput style={styles.input} defaultValue="AMELIA CROSS" />
           </View>
-
-          <TextInput style={styles.input} defaultValue="AMELIA CROSS" />
-        </View>
+        )}
       </ScrollView>
-
-      {/* Bottom */}
 
       <View style={styles.footer}>
         <View style={styles.totalRow}>
           <Text style={styles.totalText}>Total to pay</Text>
-
-          <Text style={styles.price}>$286.00</Text>
+          <Text style={styles.price}>Rs {total}</Text>
         </View>
 
         <TouchableOpacity
-          style={styles.orderButton}
-          onPress={() => {
-            router.push("/ccomponents/orderconfirmation");
-          }}
+          style={[styles.orderButton, placing && { opacity: 0.6 }]}
+          onPress={placeOrder}
+          disabled={placing}
         >
-          <Text style={styles.orderText}>PLACE ORDER</Text>
-
-          <Feather name="lock" size={14} color={theme.white} />
+          {placing ? (
+            <ActivityIndicator color={theme.white} />
+          ) : (
+            <>
+              <Text style={styles.orderText}>PLACE ORDER</Text>
+              <Feather name="lock" size={14} color={theme.white} />
+            </>
+          )}
         </TouchableOpacity>
       </View>
     </SafeAreaView>
   );
+}
+
+function Step({
+  number,
+  title,
+  active = false,
+  completed = false,
+}: {
+  number: string;
+  title: string;
+  active?: boolean;
+  completed?: boolean;
+}) {
+  return (
+    <View style={styles.step}>
+      <View
+        style={[
+          styles.stepCircle,
+          (active || completed) && styles.stepCircleActive,
+        ]}
+      >
+        {completed ? (
+          <Feather name="check" size={12} color={theme.white} />
+        ) : (
+          <Text style={[styles.stepNumber, active && styles.stepNumberActive]}>
+            {number}
+          </Text>
+        )}
+      </View>
+
+      <Text
+        style={[
+          styles.stepText,
+          (active || completed) && styles.stepTextActive,
+        ]}
+      >
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+function Line({ completed = false }: { completed?: boolean }) {
+  return <View style={[styles.line, completed && styles.lineActive]} />;
 }
 
 const styles = StyleSheet.create({
@@ -149,35 +276,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
   },
-
-  /* Header */
-
   headerRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: 24,
   },
-
-  left: {
-    width: 40,
-  },
-
-  right: {
-    width: 40,
-  },
-
-  backIcon: {
-    fontSize: 24,
-    color: theme.ink,
-  },
-
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
+  left: { width: 40 },
+  right: { width: 40 },
+  backIcon: { fontSize: 24, color: theme.ink },
+  headerTitle: { fontSize: 18, fontWeight: "700", color: theme.ink },
   sectionTitle: {
     fontSize: 12,
     fontWeight: "700",
@@ -185,9 +293,6 @@ const styles = StyleSheet.create({
     color: theme.olive,
     marginBottom: 12,
   },
-
-  /* Payment Cards */
-
   methodCard: {
     flexDirection: "row",
     alignItems: "center",
@@ -199,12 +304,7 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 10,
   },
-
-  activeCard: {
-    backgroundColor: theme.ink,
-    borderColor: theme.ink,
-  },
-
+  activeCard: { backgroundColor: theme.ink, borderColor: theme.ink },
   iconBox: {
     width: 38,
     height: 38,
@@ -213,35 +313,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  activeIconBox: {
-    backgroundColor: "rgba(255,255,255,0.15)",
-  },
-
-  methodInfo: {
-    flex: 1,
-  },
-
-  methodName: {
-    fontSize: 13.5,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  activeText: {
-    color: theme.white,
-  },
-
-  methodSub: {
-    fontSize: 11,
-    color: theme.gray,
-    marginTop: 2,
-  },
-
-  activeSub: {
-    color: "#CFC9BD",
-  },
-
+  activeIconBox: { backgroundColor: "rgba(255,255,255,0.15)" },
+  methodInfo: { flex: 1 },
+  methodName: { fontSize: 13.5, fontWeight: "700", color: theme.ink },
+  activeText: { color: theme.white },
+  methodSub: { fontSize: 11, color: theme.gray, marginTop: 2 },
+  activeSub: { color: "#CFC9BD" },
   radio: {
     width: 20,
     height: 20,
@@ -251,30 +328,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  activeRadio: {
-    borderColor: theme.white,
-  },
-
+  activeRadio: { borderColor: theme.white },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
     backgroundColor: theme.rust,
   },
-
-  /* Inputs */
-
-  inputs: {
-    marginTop: 16,
-    gap: 12,
-  },
-
-  inputRow: {
-    flexDirection: "row",
-    gap: 10,
-  },
-
+  inputs: { marginTop: 16, gap: 12 },
+  inputRow: { flexDirection: "row", gap: 10 },
   input: {
     backgroundColor: theme.white,
     borderWidth: 1,
@@ -285,31 +347,14 @@ const styles = StyleSheet.create({
     color: theme.ink,
     fontSize: 14,
   },
-
-  /* Footer */
-
-  footer: {
-    paddingVertical: 18,
-  },
-
+  footer: { paddingVertical: 18 },
   totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 14,
   },
-
-  totalText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  price: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
+  totalText: { fontSize: 16, fontWeight: "700", color: theme.ink },
+  price: { fontSize: 16, fontWeight: "700", color: theme.ink },
   orderButton: {
     backgroundColor: theme.rust,
     paddingVertical: 15,
@@ -319,11 +364,41 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
   },
-
   orderText: {
     color: theme.white,
     fontWeight: "700",
     fontSize: 14,
     letterSpacing: 0.5,
   },
+  progressRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 24,
+  },
+  step: { alignItems: "center" },
+  stepCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: theme.line,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  stepCircleActive: { backgroundColor: theme.ink },
+  stepNumber: { color: theme.gray, fontWeight: "700", fontSize: 12 },
+  stepNumberActive: { color: theme.white },
+  stepText: {
+    marginTop: 6,
+    fontSize: 11,
+    color: theme.gray,
+    fontWeight: "600",
+  },
+  stepTextActive: { color: theme.ink },
+  line: {
+    flex: 1,
+    height: 2,
+    backgroundColor: theme.line,
+    marginHorizontal: 8,
+  },
+  lineActive: { backgroundColor: theme.ink },
 });

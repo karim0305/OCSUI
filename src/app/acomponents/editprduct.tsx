@@ -43,11 +43,13 @@ const MAX_IMAGES = 5;
 
 interface ProductForm {
   productName: string;
+  productCode: string;
   brand: string;
   category: string;
   description: string;
   price: string;
   stockQty: string;
+  status: "active" | "inactive";
 }
 
 interface ToggleState {
@@ -72,11 +74,13 @@ export default function AdminAddProductScreen({
 }: Props) {
   const [form, setForm] = useState<ProductForm>({
     productName: "",
+    productCode: "",
     brand: "",
     category: "",
     description: "",
     price: "",
     stockQty: "",
+    status: "inactive", // default OFF; toggle sets it to "active" when turned on
   });
 
   const [images, setImages] = useState<ImageAsset[]>([]);
@@ -202,7 +206,7 @@ export default function AdminAddProductScreen({
 
   // ---------------- CREATE PRODUCT ----------------
 
-  const createProduct = async (publish: boolean) => {
+  const createProduct = async () => {
     console.log("Uploading Image:", images);
     try {
       setSaving(true);
@@ -213,6 +217,8 @@ export default function AdminAddProductScreen({
 
       const payload = {
         productName: form.productName,
+
+        productCode: form.productCode,
 
         brand: form.brand,
 
@@ -234,16 +240,16 @@ export default function AdminAddProductScreen({
 
         isFeatured: toggle.feature,
 
-        isPublished: publish,
+        isPublished: toggle.active,
+
+        status: form.status,
       };
 
       const response = await axios.post(ProductApi.createProduct, payload);
 
       if (response.data.success) {
-        if (response.data.success) {
-          await fetchProducts();
-          onClose();
-        }
+        await fetchProducts();
+        onClose();
 
         Toast.show({
           type: "success",
@@ -360,6 +366,13 @@ export default function AdminAddProductScreen({
           value={form.productName}
           onChangeText={(text) => updateField("productName", text)}
           placeholder="e.g. Selvedge Raw Denim Jacket"
+        />
+
+        <Input
+          label="Product Code"
+          value={form.productCode}
+          onChangeText={(text) => updateField("productCode", text)}
+          placeholder="e.g. SEL-001"
         />
 
         <View
@@ -522,6 +535,18 @@ export default function AdminAddProductScreen({
           }
         />
 
+        {/* NEW: STATUS TOGGLE -> passes "active" | "inactive" to backend */}
+        <ToggleRow
+          label="Status"
+          value={form.status === "active"}
+          onChange={() =>
+            setForm((prev) => ({
+              ...prev,
+              status: prev.status === "active" ? "inactive" : "active",
+            }))
+          }
+        />
+
         {/* BUTTONS */}
 
         <TouchableOpacity
@@ -532,7 +557,7 @@ export default function AdminAddProductScreen({
             },
           ]}
           disabled={saving}
-          onPress={() => createProduct(toggle.active)}
+          onPress={() => createProduct()}
         >
           {saving ? (
             <ActivityIndicator color={theme.bone} />

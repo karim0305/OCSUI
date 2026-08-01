@@ -1,13 +1,13 @@
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -22,18 +22,47 @@ const theme = {
 };
 
 export default function CheckoutScreen() {
+  const { cartId, items, totalAmount } = useLocalSearchParams<{
+    cartId: string;
+    items: string;
+    totalAmount: string;
+  }>();
+
+  const parsedItems = items ? JSON.parse(items) : [];
+  const subtotal = Number(totalAmount) || 0;
+  const shipping = subtotal > 0 ? 6 : 0;
+  const total = subtotal + shipping;
+
   const [sameAddress, setSameAddress] = useState(true);
+  const [fullName, setFullName] = useState("Amelia Cross");
+  const [address, setAddress] = useState("221B Garden Town, Multan, Punjab");
+  const [city, setCity] = useState("Multan");
+  const [postalCode, setPostalCode] = useState("60000");
+  const [phone, setPhone] = useState("+92 300 1234567");
+
+  const handleContinue = () => {
+    router.push({
+      pathname: "/ccomponents/paymentmethod",
+      params: {
+        cartId,
+        items,
+        totalAmount: String(total),
+        fullName,
+        phone,
+        city,
+        address,
+        postalCode,
+      },
+    });
+  };
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* Header */}
       <View style={styles.headerRow}>
         <TouchableOpacity style={styles.left} onPress={() => router.back()}>
           <Text style={styles.backIcon}>←</Text>
         </TouchableOpacity>
-
         <Text style={styles.headerTitle}>Checkout</Text>
-
         <View style={styles.right} />
       </View>
 
@@ -41,7 +70,6 @@ export default function CheckoutScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 30 }}
       >
-        {/* Progress */}
         <View style={styles.progressRow}>
           <Step number="1" title="Address" active />
           <Line />
@@ -50,42 +78,52 @@ export default function CheckoutScreen() {
           <Step number="3" title="Review" />
         </View>
 
-        {/* Shipping */}
         <Text style={styles.sectionTitle}>SHIPPING INFORMATION</Text>
 
         <TextInput
           style={styles.input}
-          defaultValue="Amelia Cross"
+          value={fullName}
+          onChangeText={setFullName}
+          placeholder="Full Name"
           placeholderTextColor={theme.gray}
         />
 
         <TextInput
           style={styles.input}
-          defaultValue="221B Garden Town, Multan, Punjab"
+          value={address}
+          onChangeText={setAddress}
+          placeholder="Street Address"
           placeholderTextColor={theme.gray}
         />
 
         <View style={styles.row}>
           <TextInput
             style={[styles.input, { flex: 1 }]}
-            defaultValue="Multan"
+            value={city}
+            onChangeText={setCity}
+            placeholder="City"
             placeholderTextColor={theme.gray}
           />
 
           <TextInput
             style={[styles.input, { flex: 1 }]}
-            defaultValue="60000"
+            value={postalCode}
+            onChangeText={setPostalCode}
+            placeholder="Postal Code"
             placeholderTextColor={theme.gray}
+            keyboardType="number-pad"
           />
         </View>
 
         <TextInput
           style={styles.input}
-          defaultValue="+92 300 1234567"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="Phone"
           placeholderTextColor={theme.gray}
+          keyboardType="phone-pad"
         />
 
-        {/* Billing */}
         <Text style={[styles.sectionTitle, { marginTop: 22 }]}>
           BILLING INFORMATION
         </Text>
@@ -99,33 +137,26 @@ export default function CheckoutScreen() {
               <Feather name="check" size={11} color={theme.bone} />
             )}
           </View>
-
           <Text style={styles.checkboxText}>Same as shipping address</Text>
         </TouchableOpacity>
 
-        {/* Summary */}
         <Text style={[styles.sectionTitle, { marginTop: 22 }]}>
           ORDER SUMMARY
         </Text>
 
         <View style={styles.summaryCard}>
-          <SummaryRow label="3 items" value="$298.00" />
-          <SummaryRow label="Shipping" value="$6.00" />
-
+          <SummaryRow
+            label={`${parsedItems.length} items`}
+            value={`Rs ${subtotal}`}
+          />
+          <SummaryRow label="Shipping" value={`Rs ${shipping}`} />
           <View style={styles.dashedDivider} />
-
-          <SummaryRow label="Total" value="$286.00" bold />
+          <SummaryRow label="Total" value={`Rs ${total}`} bold />
         </View>
       </ScrollView>
 
-      {/* Bottom Button */}
       <View style={styles.footer}>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => {
-            router.push("/ccomponents/paymentmethod");
-          }}
-        >
+        <TouchableOpacity style={styles.button} onPress={handleContinue}>
           <Text style={styles.buttonText}>CONTINUE TO PAYMENT</Text>
         </TouchableOpacity>
       </View>
@@ -149,7 +180,6 @@ function Step({
           {number}
         </Text>
       </View>
-
       <Text style={[styles.stepText, active && styles.stepTextActive]}>
         {title}
       </Text>
@@ -175,7 +205,6 @@ function SummaryRow({
       <Text style={[styles.summaryText, bold && styles.summaryBold]}>
         {label}
       </Text>
-
       <Text style={[styles.summaryValue, bold && styles.summaryBold]}>
         {value}
       </Text>
@@ -190,43 +219,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
   },
-
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 20,
   },
-
-  left: {
-    width: 40,
-  },
-
-  right: {
-    width: 40,
-  },
-
-  backIcon: {
-    fontSize: 24,
-    color: theme.ink,
-  },
-
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  progressRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 24,
-  },
-
-  step: {
-    alignItems: "center",
-  },
-
+  left: { width: 40 },
+  right: { width: 40 },
+  backIcon: { fontSize: 24, color: theme.ink },
+  headerTitle: { fontSize: 18, fontWeight: "700", color: theme.ink },
+  progressRow: { flexDirection: "row", alignItems: "center", marginBottom: 24 },
+  step: { alignItems: "center" },
   stepCircle: {
     width: 26,
     height: 26,
@@ -235,39 +239,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  stepCircleActive: {
-    backgroundColor: theme.ink,
-  },
-
-  stepNumber: {
-    color: theme.gray,
-    fontWeight: "700",
-    fontSize: 12,
-  },
-
-  stepNumberActive: {
-    color: theme.white,
-  },
-
+  stepCircleActive: { backgroundColor: theme.ink },
+  stepNumber: { color: theme.gray, fontWeight: "700", fontSize: 12 },
+  stepNumberActive: { color: theme.white },
   stepText: {
     marginTop: 6,
     fontSize: 11,
     color: theme.gray,
     fontWeight: "600",
   },
-
-  stepTextActive: {
-    color: theme.ink,
-  },
-
+  stepTextActive: { color: theme.ink },
   line: {
     flex: 1,
     height: 2,
     backgroundColor: theme.line,
     marginHorizontal: 8,
   },
-
   sectionTitle: {
     fontSize: 12,
     fontWeight: "700",
@@ -275,7 +262,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 10,
   },
-
   input: {
     backgroundColor: theme.white,
     borderWidth: 1,
@@ -287,17 +273,8 @@ const styles = StyleSheet.create({
     color: theme.ink,
     marginBottom: 12,
   },
-
-  row: {
-    flexDirection: "row",
-    gap: 10,
-  },
-
-  checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
+  row: { flexDirection: "row", gap: 10 },
+  checkboxRow: { flexDirection: "row", alignItems: "center" },
   checkbox: {
     width: 18,
     height: 18,
@@ -307,17 +284,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-
-  checkboxActive: {
-    backgroundColor: theme.ink,
-  },
-
-  checkboxText: {
-    marginLeft: 10,
-    color: theme.olive,
-    fontSize: 13,
-  },
-
+  checkboxActive: { backgroundColor: theme.ink },
+  checkboxText: { marginLeft: 10, color: theme.olive, fontSize: 13 },
   summaryCard: {
     backgroundColor: theme.white,
     borderWidth: 1,
@@ -325,48 +293,27 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 14,
   },
-
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 10,
   },
-
-  summaryText: {
-    fontSize: 13,
-    color: theme.olive,
-  },
-
-  summaryValue: {
-    fontSize: 13,
-    color: theme.ink,
-    fontWeight: "600",
-  },
-
-  summaryBold: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
+  summaryText: { fontSize: 13, color: theme.olive },
+  summaryValue: { fontSize: 13, color: theme.ink, fontWeight: "600" },
+  summaryBold: { fontSize: 16, fontWeight: "700", color: theme.ink },
   dashedDivider: {
     borderTopWidth: 1,
     borderStyle: "dashed",
     borderColor: theme.line,
     marginVertical: 10,
   },
-
-  footer: {
-    paddingVertical: 18,
-  },
-
+  footer: { paddingVertical: 18 },
   button: {
     backgroundColor: theme.rust,
     borderRadius: 4,
     paddingVertical: 15,
     alignItems: "center",
   },
-
   buttonText: {
     color: theme.bone,
     fontWeight: "700",

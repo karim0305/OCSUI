@@ -49,6 +49,8 @@ export const CartApi = {
   updateCart: (id: string) => `${baseUrl}/cart/${id}`,
 
   deleteCart: (id: string) => `${baseUrl}/cart/${id}`,
+
+  getCartByUser: (userId: string) => `${baseUrl}/cart/user/${userId}`,
 };
 
 // WISHLIST

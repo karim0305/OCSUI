@@ -43,12 +43,16 @@ export default function AdminProducts() {
 
   const GetProducts = async () => {
     try {
-      const res = await axios.get(ProductApi.getProducts);
+      const res = await axios.get(
+        "https://ocsb-brown.vercel.app/ocsapi/products",
+      );
 
       if (res.data.success) {
+        console.log("✅ Products fetched successfully:", res.data.data);
         return res.data.data.map((p: any, index: number) => ({
           id: p._id || index.toString(),
           productName: p.productName || "",
+          productCode: p.productCode || "",
           brand: p.brand || "",
           category: p.category || "",
           description: p.description || "",
@@ -60,6 +64,7 @@ export default function AdminProducts() {
           isNewArrival: p.isNewArrival ?? false,
           isFeatured: p.isFeatured ?? false,
           isPublished: p.isPublished ?? false,
+          status: p.status || "inactive",
           createdAt: p.createdAt || "",
           updatedAt: p.updatedAt || "",
         }));
@@ -67,7 +72,16 @@ export default function AdminProducts() {
 
       return [];
     } catch (err: any) {
-      console.error("❌ Error fetching products:", err.message);
+      console.log("=== FULL ERROR DEBUG ===");
+      console.log("message:", err?.message);
+      console.log("code:", err?.code);
+      console.log("name:", err?.name);
+      console.log("toString:", err?.toString());
+      console.log("stack:", err?.stack);
+      console.log("isAxiosError:", err?.isAxiosError);
+      console.log("config url:", err?.config?.url);
+      console.log("request exists:", !!err?.request);
+      console.log("=========================");
       return [];
     }
   };
@@ -149,7 +163,6 @@ export default function AdminProducts() {
           </View>
 
           {/* FILTERS */}
-          {/* FILTERS */}
           <View
             style={{
               backgroundColor: theme.bone,
@@ -200,8 +213,7 @@ export default function AdminProducts() {
             contentContainerStyle={{ paddingBottom: 100 }}
           >
             {filteredProducts.map((p) => {
-              const stock = p.stockQty;
-              const isOut = stock === 0;
+              const isActive = p.status === "active";
 
               return (
                 <View key={p.id}>
@@ -219,6 +231,9 @@ export default function AdminProducts() {
                       <View style={styles.rowTop}>
                         <View>
                           <Text style={styles.brand}>{p.brand}</Text>
+                          {!!p.productCode && (
+                            <Text style={styles.code}>{p.productCode}</Text>
+                          )}
                           <Text style={styles.name}>{p.productName}</Text>
                         </View>
 
@@ -226,19 +241,20 @@ export default function AdminProducts() {
                           style={[
                             styles.pill,
                             {
-                              backgroundColor: isOut
-                                ? theme.rust + "22"
-                                : theme.olive + "22",
+                              backgroundColor: isActive
+                                ? theme.olive + "22"
+                                : theme.rust + "22",
                             },
                           ]}
                         >
                           <Text
                             style={{
-                              color: isOut ? theme.rust : theme.olive,
+                              color: isActive ? theme.olive : theme.rust,
                               fontSize: 10,
+                              textTransform: "capitalize",
                             }}
                           >
-                            {isOut ? "Out of Stock" : "Active"}
+                            {p.status || "inactive"}
                           </Text>
                         </View>
                       </View>
@@ -248,7 +264,7 @@ export default function AdminProducts() {
                         <Text style={styles.stock}>
                           Stock:{" "}
                           <Text style={{ color: theme.ink, fontWeight: "700" }}>
-                            {stock}
+                            {p.stockQty}
                           </Text>
                         </Text>
                       </View>
@@ -281,13 +297,6 @@ export default function AdminProducts() {
 
           {/* FLOAT ADD BUTTON */}
           <TouchableOpacity style={styles.fab}>
-            {/* <Text
-              style={{ fontSize: 26, color: theme.white }}
-              onPress={() => router.push("/acomponents/editprduct")}
-            >
-              ＋
-            </Text> */}
-
             <Text
               style={{ fontSize: 26, color: theme.white }}
               onPress={() => setShowAddProduct(true)}
@@ -388,11 +397,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: theme.ink,
     fontWeight: "500",
-
-    // Remove these if present
-    // includeFontPadding: false,
-    // textAlignVertical: "center",
-
     lineHeight: 18,
   },
   meta: {
@@ -427,6 +431,13 @@ const styles = StyleSheet.create({
     color: theme.gray,
     fontWeight: "700",
     textTransform: "uppercase",
+  },
+
+  code: {
+    fontSize: 10.5,
+    color: theme.rust,
+    fontWeight: "600",
+    marginTop: 2,
   },
 
   name: {
