@@ -24,69 +24,21 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
-const ORDERS = [
-  {
-    id: "#TW-48217",
-    name: "Amelia Cross",
-    date: "Jun 23, 2026",
-    items: "3 items",
-    price: "286.00",
-    status: "In Transit",
-    color: "#B5532A",
-  },
-  {
-    id: "#TW-48216",
-    name: "James Okoye",
-    date: "Jun 23, 2026",
-    items: "2 items",
-    price: "142.00",
-    status: "Processing",
-    color: "#A8825C",
-  },
-  {
-    id: "#TW-48215",
-    name: "Priya Nair",
-    date: "Jun 22, 2026",
-    items: "1 item",
-    price: "89.00",
-    status: "Delivered",
-    color: "#5C5F4D",
-  },
-  {
-    id: "#TW-48214",
-    name: "Marco Silva",
-    date: "Jun 22, 2026",
-    items: "1 item",
-    price: "64.00",
-    status: "Cancelled",
-    color: "#8A8680",
-  },
-  {
-    id: "#TW-48213",
-    name: "Lena Fischer",
-    date: "Jun 21, 2026",
-    items: "4 items",
-    price: "312.00",
-    status: "Confirmed",
-    color: "#3B4A63",
-  },
-];
-
 const FILTERS = [
   "All",
-  "Confirmed",
-  "Processing",
-  "In Transit",
-  "Delivered",
-  "Cancelled",
+  "confirmed",
+  "processing",
+  "in transit",
+  "delivered",
+  "cancelled",
 ];
 
 const STATUS_OPTIONS = [
-  { label: "Confirmed", value: "Confirmed" },
-  { label: "Processing", value: "Processing" },
-  { label: "In Transit", value: "In Transit" },
-  { label: "Delivered", value: "Delivered" },
-  { label: "Cancelled", value: "Cancelled" },
+  { label: "Confirmed", value: "confirmed" },
+  { label: "Processing", value: "processing" },
+  { label: "In Transit", value: "in transit" },
+  { label: "Delivered", value: "delivered" },
+  { label: "Cancelled", value: "cancelled" },
 ];
 
 export default function AdminOrdersScreen() {
@@ -98,40 +50,40 @@ export default function AdminOrdersScreen() {
   const formatStatus = (status: string): AdminOrder["status"] => {
     switch (status.toLowerCase()) {
       case "pending":
-        return "Confirmed";
+        return "confirmed";
 
       case "processing":
-        return "Processing";
+        return "processing";
 
       case "shipped":
-        return "In Transit";
+        return "in transit";
 
       case "delivered":
-        return "Delivered";
+        return "delivered";
 
       case "cancelled":
-        return "Cancelled";
+        return "cancelled";
 
       default:
-        return "Confirmed";
+        return "confirmed";
     }
   };
 
   const getStatusColor = (status: AdminOrder["status"]) => {
     switch (status) {
-      case "Confirmed":
+      case "confirmed":
         return "#3B4A63";
 
-      case "Processing":
+      case "processing":
         return "#A8825C";
 
-      case "In Transit":
+      case "in transit":
         return "#B5532A";
 
-      case "Delivered":
+      case "delivered":
         return "#5C5F4D";
 
-      case "Cancelled":
+      case "cancelled":
         return "#8A8680";
 
       default:
@@ -155,6 +107,7 @@ export default function AdminOrdersScreen() {
 
           return {
             id: order._id,
+            orderNumber: order.orderNumber,
             name: order.shippingAddress.fullName,
             date: new Date(order.createdAt).toLocaleDateString(),
             items: `${order.items.length} items`,
@@ -184,11 +137,11 @@ export default function AdminOrdersScreen() {
   ) => {
     try {
       const backendStatus = {
-        Confirmed: "pending",
-        Processing: "Processing",
-        "In Transit": "shipped",
-        Delivered: "delivered",
-        Cancelled: "cancelled",
+        confirmed: "pending",
+        processing: "processing",
+        "in transit": "shipped",
+        delivered: "delivered",
+        cancelled: "cancelled",
       }[status];
 
       await axios.patch(OrderApi.updateOrder(id), {
@@ -227,7 +180,7 @@ export default function AdminOrdersScreen() {
           {
             orders.filter(
               (order) =>
-                order.status === "Confirmed" || order.status === "Processing",
+                order.status === "confirmed" || order.status === "processing",
             ).length
           }{" "}
           require action
@@ -269,7 +222,7 @@ export default function AdminOrdersScreen() {
             <View style={styles.card}>
               {/* TOP */}
               <View style={styles.row}>
-                <Text style={styles.orderId}>{item.id}</Text>
+                <Text style={styles.orderId}>{item.orderNumber}</Text>
 
                 <View
                   style={[styles.pill, { backgroundColor: item.color + "22" }]}

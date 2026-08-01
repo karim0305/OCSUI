@@ -55,10 +55,11 @@ export interface OrderItem {
 
 export interface Order {
   _id: string;
+  orderNumber: string;
   userId: string;
   items: OrderItem[];
   totalAmount: number;
-  ammountType: string;
+  amountType: string;
   orderStatus: OrderStatus;
   paymentStatus: string;
   shippingAddress: ShippingAddress;
@@ -68,10 +69,12 @@ export interface Order {
 
 export interface AdminOrder {
   id: string;
+  orderNumber: string;
   name: string;
   date: string;
   items: string;
   price: number;
-  status: "Confirmed" | "Processing" | "In Transit" | "Delivered" | "Cancelled";
+  status: "confirmed" | "processing" | "in transit" | "delivered" | "cancelled";
   color: string;
+  amountType: string;
 }
