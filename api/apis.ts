@@ -78,3 +78,7 @@ export const OrderApi = {
 
   deleteOrder: (id: string) => `${baseUrl}/orders/${id}`,
 };
+
+export const ReviewApi = {
+  getReviews: "https://dummyjson.com/comments?limit=6",
+};

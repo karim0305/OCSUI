@@ -1,7 +1,10 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import axios from "axios";
 import { router } from "expo-router";
 import { useState } from "react";
 
 import {
+  ActivityIndicator,
   Alert,
   StyleSheet,
   Text,
@@ -9,6 +12,8 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+
+import { AuthApi } from "../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -24,21 +29,50 @@ const theme = {
 export default function LoginScreen() {
   const [email, setEmail] = useState("admin@gmail.com");
   const [password, setPassword] = useState("admin123");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = () => {
-    // Dummy Admin
-    if (email === "admin@gmail.com" && password === "admin123") {
-      router.replace("/(admin)/dashboard"); // home screen
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert("Missing fields", "Please enter both email and password");
       return;
     }
 
-    // Dummy Customer
-    if (email === "customer@gmail.com" && password === "customer123") {
-      router.replace("/(customer)");
-      return;
-    }
+    try {
+      setLoading(true);
 
-    Alert.alert("Login Failed", "Invalid email or password");
+      const response = await axios.post(AuthApi.Login, {
+        email,
+        password,
+      });
+
+      const { access_token, user } = response.data;
+
+      if (!access_token) {
+        Alert.alert("Login Failed", "Invalid email or password");
+        return;
+      }
+
+      await AsyncStorage.setItem("token", access_token);
+      await AsyncStorage.setItem("user", JSON.stringify(user));
+
+      const role = (user?.role || "").toLowerCase();
+
+      if (role === "admin") {
+        router.replace("/(admin)/dashboard");
+      } else {
+        router.replace("/(customer)");
+      }
+    } catch (error: any) {
+      // backend sends { message, field } via NotFoundException / BadRequestException
+      const backendMessage = error.response?.data?.message;
+      console.log("Login Error:", error.response?.data || error.message);
+      Alert.alert(
+        "Login Failed",
+        backendMessage || "Invalid email or password",
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -64,6 +98,8 @@ export default function LoginScreen() {
         onChangeText={setEmail}
         style={styles.input}
         placeholderTextColor={theme.gray}
+        autoCapitalize="none"
+        keyboardType="email-address"
       />
 
       {/* Password */}
@@ -81,8 +117,16 @@ export default function LoginScreen() {
       </Text>
 
       {/* Button */}
-      <TouchableOpacity style={styles.button} onPress={handleLogin}>
-        <Text style={styles.buttonText}>SIGN IN</Text>
+      <TouchableOpacity
+        style={[styles.button, loading && { opacity: 0.7 }]}
+        onPress={handleLogin}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color={theme.bone} />
+        ) : (
+          <Text style={styles.buttonText}>SIGN IN</Text>
+        )}
       </TouchableOpacity>
 
       {/* Divider */}

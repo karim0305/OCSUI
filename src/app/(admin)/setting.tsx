@@ -101,7 +101,14 @@ export default function AdminAccountSettings() {
 
       <Row label="Change Password" />
       <Row label="Two-Factor Authentication" />
-      <Row label="Manage Admin Access" />
+
+      <Row
+        label="Manage Admin Access"
+        icon="lock-closed-outline"
+        color={theme.rust}
+        onPress={() => router.push("/acomponents/access")}
+      />
+
       <Row
         label="Logout"
         icon="log-out-outline"
