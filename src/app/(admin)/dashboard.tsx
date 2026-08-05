@@ -1,3 +1,4 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { NotificationSheet } from "@/components/NotificationSheet";
 import { useNotificationSheet } from "@/hooks/useNotificationSheet";
 import { Ionicons } from "@expo/vector-icons";
@@ -6,12 +7,16 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import {
+  SafeAreaView
+} from "react-native-safe-area-context";
 import { OrderApi, ProductApi, ReviewApi } from "../../../api/apis"; // ⚠️ ReviewApi assumed — see note below
 
 const theme = {
@@ -64,6 +69,7 @@ const formatStatus = (s: string) =>
 
 export default function AdminDashboard() {
   const notif = useNotificationSheet();
+  const user = useAuthStore((state) => state.user);
 
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -257,187 +263,204 @@ export default function AdminDashboard() {
     }));
 
   return (
-    <View style={styles.screen}>
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        {/* HEADER */}
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.small}>Welcome back,</Text>
-            <Text style={styles.name}>Daniel ✦</Text>
-          </View>
-
-          <View style={styles.iconRow}>
-            <TouchableOpacity
-              onPress={() => router.push("/")}
-              style={styles.iconCircle}
-            >
-              <Ionicons name="settings-outline" size={20} color={theme.bone} />
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={notif.openSheet}
-              style={styles.iconCircle}
-            >
-              <Ionicons
-                name="notifications-outline"
-                size={22}
-                color={theme.bone}
-              />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* STATS */}
-        <View style={styles.grid}>
-          {stats.map((s, i) => (
-            <View key={i} style={styles.card}>
-              <Text style={styles.cardTitle}>{s.title}</Text>
-              <Text style={styles.cardValue}>{s.value}</Text>
-              <Text
-                style={[
-                  styles.cardChange,
-                  { color: s.up ? theme.olive : theme.rust },
-                ]}
-              >
-                {s.up ? "▲" : "▼"} {s.change} vs last month
-              </Text>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bone }}>
+      <View style={styles.screen}>
+        <ScrollView
+          style={styles.container}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* HEADER */}
+          <View style={styles.header}>
+            <View>
+              <Text style={styles.small}>Welcome back,</Text>
+              <Text style={styles.name}>{user?.name || "Admin"} ✦</Text>
             </View>
-          ))}
-        </View>
 
-        {/* SALES OVERVIEW */}
-        <Text style={styles.section}>Sales Overview</Text>
-
-        <View style={styles.chartBox}>
-          <View style={styles.chart}>
-            {bars.map((h, i) => (
-              <View key={i} style={styles.barWrap}>
-                <View
-                  style={[
-                    styles.bar,
-                    {
-                      height: `${Math.max(h, 4)}%`,
-                      backgroundColor:
-                        i === currentMonthIndex ? theme.rust : theme.bone,
-                    },
-                  ]}
+            <View style={styles.iconRow}>
+              <TouchableOpacity
+                onPress={() => router.push("/")}
+                style={styles.iconCircle}
+              >
+                <Ionicons
+                  name="settings-outline"
+                  size={20}
+                  color={theme.bone}
                 />
-                <Text style={styles.month}>{months[i]}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={notif.openSheet}
+                style={styles.iconCircle}
+              >
+                <Ionicons
+                  name="notifications-outline"
+                  size={22}
+                  color={theme.bone}
+                />
+              </TouchableOpacity>
+
+              {user?.image ? (
+                <Image source={{ uri: user.image }} style={styles.avatar} />
+              ) : (
+                <View style={styles.iconCircle}>
+                  <Ionicons name="person" size={20} color={theme.bone} />
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* STATS */}
+          <View style={styles.grid}>
+            {stats.map((s, i) => (
+              <View key={i} style={styles.card}>
+                <Text style={styles.cardTitle}>{s.title}</Text>
+                <Text style={styles.cardValue}>{s.value}</Text>
+                <Text
+                  style={[
+                    styles.cardChange,
+                    { color: s.up ? theme.olive : theme.rust },
+                  ]}
+                >
+                  {s.up ? "▲" : "▼"} {s.change} vs last month
+                </Text>
               </View>
             ))}
           </View>
-        </View>
 
-        {/* TOP CATEGORIES */}
-        <Text style={styles.section}>Top Categories</Text>
+          {/* SALES OVERVIEW */}
+          <Text style={styles.section}>Sales Overview</Text>
 
-        <View style={styles.box}>
-          {categories.length === 0 ? (
-            <Text style={{ color: theme.gray, fontSize: 12 }}>
-              No products found.
-            </Text>
-          ) : (
-            categories.map((c, i) => (
-              <View key={i} style={{ marginBottom: 14 }}>
-                <View style={styles.row}>
-                  <Text style={styles.bold}>{c.name}</Text>
-                  <Text style={styles.percent}>{c.val}%</Text>
-                </View>
-
-                <View style={styles.track}>
+          <View style={styles.chartBox}>
+            <View style={styles.chart}>
+              {bars.map((h, i) => (
+                <View key={i} style={styles.barWrap}>
                   <View
-                    style={{
-                      width: `${c.val * 2}%`,
-                      height: 6,
-                      backgroundColor: c.color,
-                      borderRadius: 4,
-                    }}
+                    style={[
+                      styles.bar,
+                      {
+                        height: `${Math.max(h, 4)}%`,
+                        backgroundColor:
+                          i === currentMonthIndex ? theme.rust : theme.bone,
+                      },
+                    ]}
                   />
+                  <Text style={styles.month}>{months[i]}</Text>
                 </View>
-              </View>
-            ))
-          )}
-        </View>
+              ))}
+            </View>
+          </View>
 
-        {/* ORDERS */}
-        <Text style={styles.section}>Recent Orders</Text>
+          {/* TOP CATEGORIES */}
+          <Text style={styles.section}>Top Categories</Text>
 
-        <View>
-          {recentOrders.length === 0 ? (
-            <Text style={{ color: theme.gray, fontSize: 12 }}>
-              No recent orders.
-            </Text>
-          ) : (
-            recentOrders.map((o, i) => (
-              <View key={i} style={styles.orderRow}>
-                <View>
-                  <Text style={styles.orderId}>{o.id}</Text>
-                  <Text style={styles.orderName}>{o.name}</Text>
-                </View>
+          <View style={styles.box}>
+            {categories.length === 0 ? (
+              <Text style={{ color: theme.gray, fontSize: 12 }}>
+                No products found.
+              </Text>
+            ) : (
+              categories.map((c, i) => (
+                <View key={i} style={{ marginBottom: 14 }}>
+                  <View style={styles.row}>
+                    <Text style={styles.bold}>{c.name}</Text>
+                    <Text style={styles.percent}>{c.val}%</Text>
+                  </View>
 
-                <Text
-                  style={[
-                    styles.pill,
-                    { backgroundColor: o.color + "22", color: o.color },
-                  ]}
-                >
-                  {o.status}
-                </Text>
-
-                <Text style={styles.amount}>${o.amount}</Text>
-              </View>
-            ))
-          )}
-        </View>
-
-        {/* REVIEWS */}
-        <View style={styles.sectionHeaderRow}>
-          <Text style={styles.section}>Customer Reviews</Text>
-          <TouchableOpacity onPress={() => router.push("/")}>
-            <Text style={styles.viewAll}>View all</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View style={{ paddingBottom: 30 }}>
-          {recentReviews.length === 0 ? (
-            <Text style={{ color: theme.gray, fontSize: 12 }}>
-              No reviews yet.
-            </Text>
-          ) : (
-            recentReviews.map((r) => (
-              <View key={r.id} style={styles.reviewCard}>
-                <View style={styles.reviewTopRow}>
-                  <Text style={styles.reviewName}>{r.name}</Text>
-                  <View style={styles.starsRow}>
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Ionicons
-                        key={i}
-                        name={i < r.rating ? "star" : "star-outline"}
-                        size={12}
-                        color={theme.rust}
-                        style={{ marginLeft: 1 }}
-                      />
-                    ))}
+                  <View style={styles.track}>
+                    <View
+                      style={{
+                        width: `${c.val * 2}%`,
+                        height: 6,
+                        backgroundColor: c.color,
+                        borderRadius: 4,
+                      }}
+                    />
                   </View>
                 </View>
+              ))
+            )}
+          </View>
 
-                {!!r.product && (
-                  <Text style={styles.reviewProduct}>{r.product}</Text>
-                )}
+          {/* ORDERS */}
+          <Text style={styles.section}>Recent Orders</Text>
 
-                {!!r.comment && (
-                  <Text style={styles.reviewComment} numberOfLines={3}>
-                    {r.comment}
+          <View>
+            {recentOrders.length === 0 ? (
+              <Text style={{ color: theme.gray, fontSize: 12 }}>
+                No recent orders.
+              </Text>
+            ) : (
+              recentOrders.map((o, i) => (
+                <View key={i} style={styles.orderRow}>
+                  <View>
+                    <Text style={styles.orderId}>{o.id}</Text>
+                    <Text style={styles.orderName}>{o.name}</Text>
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.pill,
+                      { backgroundColor: o.color + "22", color: o.color },
+                    ]}
+                  >
+                    {o.status}
                   </Text>
-                )}
-              </View>
-            ))
-          )}
-        </View>
-      </ScrollView>
 
-      <NotificationSheet visible={notif.visible} onClose={notif.closeSheet} />
-    </View>
+                  <Text style={styles.amount}>${o.amount}</Text>
+                </View>
+              ))
+            )}
+          </View>
+
+          {/* REVIEWS */}
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.section}>Customer Reviews</Text>
+            <TouchableOpacity onPress={() => router.push("/")}>
+              <Text style={styles.viewAll}>View all</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={{ paddingBottom: 30 }}>
+            {recentReviews.length === 0 ? (
+              <Text style={{ color: theme.gray, fontSize: 12 }}>
+                No reviews yet.
+              </Text>
+            ) : (
+              recentReviews.map((r) => (
+                <View key={r.id} style={styles.reviewCard}>
+                  <View style={styles.reviewTopRow}>
+                    <Text style={styles.reviewName}>{r.name}</Text>
+                    <View style={styles.starsRow}>
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Ionicons
+                          key={i}
+                          name={i < r.rating ? "star" : "star-outline"}
+                          size={12}
+                          color={theme.rust}
+                          style={{ marginLeft: 1 }}
+                        />
+                      ))}
+                    </View>
+                  </View>
+
+                  {!!r.product && (
+                    <Text style={styles.reviewProduct}>{r.product}</Text>
+                  )}
+
+                  {!!r.comment && (
+                    <Text style={styles.reviewComment} numberOfLines={3}>
+                      {r.comment}
+                    </Text>
+                  )}
+                </View>
+              ))
+            )}
+          </View>
+        </ScrollView>
+
+        <NotificationSheet visible={notif.visible} onClose={notif.closeSheet} />
+      </View>
+    </SafeAreaView>
   );
 }
 
@@ -633,5 +656,10 @@ const styles = StyleSheet.create({
     color: theme.gray,
     marginTop: 6,
     lineHeight: 16,
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
   },
 });

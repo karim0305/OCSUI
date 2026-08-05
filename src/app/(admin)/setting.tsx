@@ -1,3 +1,4 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -28,8 +29,10 @@ export default function AdminAccountSettings() {
   const [security, setSecurity] = useState(true);
   const [dark, setDark] = useState(false);
 
+  const logout = useAuthStore((state) => state.logout);
+
   const handleLogout = () => {
-    // TODO: clear admin session/token here
+    logout();
     router.replace("/login");
   };
 

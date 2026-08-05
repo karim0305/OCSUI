@@ -1,3 +1,4 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
@@ -9,7 +10,8 @@ export default function SplashScreen() {
   const dot2 = useRef(new Animated.Value(0.3)).current;
   const dot3 = useRef(new Animated.Value(0.3)).current;
 
-  // Fade-in logo
+  const { user, isHydrated } = useAuthStore();
+
   useEffect(() => {
     Animated.timing(fadeAnim, {
       toValue: 1,
@@ -18,7 +20,6 @@ export default function SplashScreen() {
     }).start();
   }, []);
 
-  // Loading dots animation loop
   useEffect(() => {
     const animateDot = (dot: Animated.Value, delay: number) => {
       return Animated.loop(
@@ -37,22 +38,26 @@ export default function SplashScreen() {
         ]),
       );
     };
-
     animateDot(dot1, 0).start();
     animateDot(dot2, 150).start();
     animateDot(dot3, 300).start();
   }, []);
 
-  // Auto navigate to home after 2.5s
+  // Minimum splash duration + auth check dono ka wait
   useEffect(() => {
-    const timer = setTimeout(() => {
-      // router.replace("/(admin)/dashboard"); // home screen
-      router.replace("/login"); // home screen
-    }, 2500);
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 2500));
 
-    return () => clearTimeout(timer);
-  }, []);
+    minDelay.then(() => {
+      if (!isHydrated) return; // hydration abhi baaki hai, wait karein (neeche wala effect handle karega)
 
+      if (user) {
+        const role = (user.role || "").toLowerCase();
+        router.replace(role === "admin" ? "/(admin)/dashboard" : "/(customer)");
+      } else {
+        router.replace("/login");
+      }
+    });
+  }, [isHydrated, user]);
   return (
     <LinearGradient
       colors={["#0f0f0f", "#1a1a1a", "#0f0f0f"]}

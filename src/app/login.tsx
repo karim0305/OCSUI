@@ -1,11 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import axios from "axios";
+import { useAuthStore } from "@/assets/store/authStore";
 import { router } from "expo-router";
 import { useState } from "react";
+import api from "../../api/axiosInstance";
 
 import {
   ActivityIndicator,
-  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +12,7 @@ import {
   View,
 } from "react-native";
 
+import Toast from "react-native-toast-message";
 import { AuthApi } from "../../api/apis";
 
 const theme = {
@@ -27,33 +27,38 @@ const theme = {
 };
 
 export default function LoginScreen() {
-  const [email, setEmail] = useState("admin@gmail.com");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("momin@gmail.com");
+  const [password, setPassword] = useState("123456");
   const [loading, setLoading] = useState(false);
+  const setAuth = useAuthStore((state) => state.setAuth);
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert("Missing fields", "Please enter both email and password");
+      Toast.show({
+        type: "error",
+        text1: "Error",
+        text2: "Please enter both email and password",
+      });
       return;
     }
 
     try {
       setLoading(true);
 
-      const response = await axios.post(AuthApi.Login, {
-        email,
-        password,
-      });
-
+      const response = await api.post(AuthApi.Login, { email, password });
       const { access_token, user } = response.data;
 
       if (!access_token) {
-        Alert.alert("Login Failed", "Invalid email or password");
+        Toast.show({
+          type: "error",
+          text1: "Login Failed",
+          text2: "Invalid email or password",
+        });
         return;
       }
 
-      await AsyncStorage.setItem("token", access_token);
-      await AsyncStorage.setItem("user", JSON.stringify(user));
+      // yahan AsyncStorage.setItem ki jagah:
+      setAuth(user, access_token);
 
       const role = (user?.role || "").toLowerCase();
 
@@ -63,13 +68,12 @@ export default function LoginScreen() {
         router.replace("/(customer)");
       }
     } catch (error: any) {
-      // backend sends { message, field } via NotFoundException / BadRequestException
       const backendMessage = error.response?.data?.message;
-      console.log("Login Error:", error.response?.data || error.message);
-      Alert.alert(
-        "Login Failed",
-        backendMessage || "Invalid email or password",
-      );
+      Toast.show({
+        type: "error",
+        text1: "Login Failed",
+        text2: backendMessage || "Invalid email or password",
+      });
     } finally {
       setLoading(false);
     }
