@@ -1,15 +1,22 @@
+// components/NotificationSheet.tsx
+import { useNotificationStore } from "@/assets/store/notificationStore";
 import { Ionicons } from "@expo/vector-icons";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-    Animated,
-    Dimensions,
-    Modal,
-    Pressable,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Animated,
+  Dimensions,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
+import {
+  GestureHandlerRootView,
+  Swipeable,
+} from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const theme = {
@@ -21,58 +28,27 @@ const theme = {
   olive: "#5B5A4E",
 };
 
-type NotificationItem = {
-  icon: keyof typeof Ionicons.glyphMap;
-  title: string;
-  body: string;
-  time: string;
-  unread: boolean;
+const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
+  order: "cube",
+  promo: "pricetag",
+  general: "notifications",
 };
 
-const notifs: NotificationItem[] = [
-  {
-    icon: "bicycle",
-    title: "Your order is out for delivery",
-    body: "Order #TW-48217 will arrive today by 6 PM.",
-    time: "2m ago",
-    unread: true,
-  },
-  {
-    icon: "cube",
-    title: "Order shipped",
-    body: "Order #TW-48217 has left the warehouse.",
-    time: "1h ago",
-    unread: true,
-  },
-  {
-    icon: "heart",
-    title: "Price drop on a wishlist item",
-    body: "Oxford Overshirt is now 28% off.",
-    time: "5h ago",
-    unread: true,
-  },
-  {
-    icon: "card-outline",
-    title: "Payment confirmed",
-    body: "$286.00 charged to card ending 4242.",
-    time: "Yesterday",
-    unread: false,
-  },
-  {
-    icon: "bag-handle-outline",
-    title: "New arrivals just dropped",
-    body: "Wolfgang Fall collection is now live.",
-    time: "2 days ago",
-    unread: false,
-  },
-  {
-    icon: "checkmark-circle-outline",
-    title: "Order delivered",
-    body: "Order #TW-48109 was delivered successfully.",
-    time: "Jun 10",
-    unread: false,
-  },
-];
+function timeAgo(dateStr: string): string {
+  const date = new Date(dateStr);
+  const seconds = Math.floor((Date.now() - date.getTime()) / 1000);
+
+  if (seconds < 60) return "Just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+
+  return date.toLocaleDateString();
+}
 
 type NotificationSheetProps = {
   visible: boolean;
@@ -90,9 +66,19 @@ export function NotificationSheet({
   const translateY = useRef(new Animated.Value(-screenH)).current;
   const [mounted, setMounted] = useState(visible);
 
+  const {
+    notifications,
+    loading,
+    fetchNotifications,
+    markAsRead,
+    markAllAsRead,
+    removeNotification,
+  } = useNotificationStore();
+
   useEffect(() => {
     if (visible) {
       setMounted(true);
+      fetchNotifications(); // 👈 sheet khulte hi real data fetch
       Animated.timing(translateY, {
         toValue: 0,
         duration: 280,
@@ -118,6 +104,19 @@ export function NotificationSheet({
     });
   };
 
+  const handleItemPress = (id: string, isRead: boolean) => {
+    if (!isRead) markAsRead(id);
+  };
+
+  const renderRightActions = (id: string) => (
+    <TouchableOpacity
+      style={styles.deleteAction}
+      onPress={() => removeNotification(id)}
+    >
+      <Ionicons name="trash-outline" size={20} color="#fff" />
+    </TouchableOpacity>
+  );
+
   if (!mounted) return null;
 
   return (
@@ -135,51 +134,77 @@ export function NotificationSheet({
           { transform: [{ translateY }] },
         ]}
       >
-        <View style={styles.container}>
-          <View style={styles.header}>
-            <Text style={styles.title}>Notifications</Text>
+        <GestureHandlerRootView>
+          <View style={styles.container}>
+            <View style={styles.header}>
+              <Text style={styles.title}>Notifications</Text>
 
-            <TouchableOpacity onPress={onClose}>
-              <Text style={styles.mark}>Mark all read</Text>
-            </TouchableOpacity>
-          </View>
+              <TouchableOpacity onPress={markAllAsRead}>
+                <Text style={styles.mark}>Mark all read</Text>
+              </TouchableOpacity>
+            </View>
 
-          <View style={styles.list}>
-            {notifs.map((n, i) => (
-              <View
-                key={i}
-                style={[
-                  styles.item,
-                  n.unread && styles.unreadItem,
-                  i === notifs.length - 1 && styles.lastItem,
-                ]}
-              >
-                <View
-                  style={[
-                    styles.iconBox,
-                    n.unread ? styles.iconBoxUnread : styles.iconBoxRead,
-                  ]}
-                >
-                  <Ionicons
-                    name={n.icon}
-                    size={18}
-                    color={n.unread ? theme.rust : theme.olive}
-                  />
-                </View>
-
-                <View style={styles.itemContent}>
-                  <View style={styles.itemTopRow}>
-                    <Text style={styles.itemTitle}>{n.title}</Text>
-                    {n.unread ? <View style={styles.dot} /> : null}
-                  </View>
-                  <Text style={styles.body}>{n.body}</Text>
-                  <Text style={styles.time}>{n.time}</Text>
-                </View>
+            {loading ? (
+              <View style={{ paddingVertical: 30 }}>
+                <ActivityIndicator color={theme.rust} />
               </View>
-            ))}
+            ) : notifications.length === 0 ? (
+              <View style={{ paddingVertical: 30, alignItems: "center" }}>
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={28}
+                  color={theme.gray}
+                />
+                <Text style={{ color: theme.gray, marginTop: 8, fontSize: 12 }}>
+                  No notifications yet
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.list}>
+                {notifications.map((n, i) => (
+                  <Swipeable
+                    key={n._id}
+                    renderRightActions={() => renderRightActions(n._id)}
+                    overshootRight={false}
+                  >
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => handleItemPress(n._id, n.isRead)}
+                      style={[
+                        styles.item,
+                        !n.isRead && styles.unreadItem,
+                        i === notifications.length - 1 && styles.lastItem,
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.iconBox,
+                          !n.isRead ? styles.iconBoxUnread : styles.iconBoxRead,
+                        ]}
+                      >
+                        <Ionicons
+                          name={ICON_MAP[n.type] || "notifications"}
+                          size={18}
+                          color={!n.isRead ? theme.rust : theme.olive}
+                        />
+                      </View>
+
+                      <View style={styles.itemContent}>
+                        <View style={styles.itemTopRow}>
+                          <Text style={styles.itemTitle}>{n.title}</Text>
+                          {!n.isRead ? <View style={styles.dot} /> : null}
+                        </View>
+                        <Text style={styles.body}>{n.body}</Text>
+                        <Text style={styles.time}>{timeAgo(n.createdAt)}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  </Swipeable>
+                ))}
+              </View>
+            )}
+            {children}
           </View>
-          {children}
-        </View>
+        </GestureHandlerRootView>
       </Animated.View>
     </Modal>
   );
@@ -199,7 +224,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    // keep sheet anchored at top and allow it to grow downwards
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
     backgroundColor: theme.bone,
@@ -207,7 +231,7 @@ const styles = StyleSheet.create({
     zIndex: 50,
   },
 
-  container: { paddingBottom: 8 },
+  container: { paddingBottom: 8, paddingHorizontal: 16 },
 
   header: {
     flexDirection: "row",
@@ -228,6 +252,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 13,
     paddingVertical: 14,
+    backgroundColor: theme.bone,
     borderBottomWidth: 1,
     borderBottomColor: theme.line,
   },
@@ -236,6 +261,13 @@ const styles = StyleSheet.create({
   },
   lastItem: {
     borderBottomWidth: 0,
+  },
+
+  deleteAction: {
+    backgroundColor: theme.rust,
+    justifyContent: "center",
+    alignItems: "center",
+    width: 64,
   },
 
   iconBox: {

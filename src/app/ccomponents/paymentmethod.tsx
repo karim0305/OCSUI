@@ -1,9 +1,11 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { Feather } from "@expo/vector-icons";
 import axios from "axios";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,8 +26,6 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
-const USER_ID = "65f123456789abcd12345671";
-
 const methods = [
   {
     name: "Credit / Debit Card",
@@ -40,6 +40,7 @@ const methods = [
 export default function PaymentScreen() {
   const [selected, setSelected] = useState(0);
   const [placing, setPlacing] = useState(false);
+  const user = useAuthStore((state) => state.user); // 👈 real logged-in user
 
   const {
     cartId,
@@ -66,6 +67,13 @@ export default function PaymentScreen() {
 
   const placeOrder = async () => {
     if (placing) return;
+
+    // 👇 confirm karein user logged in hai
+    if (!user?._id) {
+      Alert.alert("Error", "You must be logged in to place an order.");
+      return;
+    }
+
     setPlacing(true);
 
     try {
@@ -82,7 +90,7 @@ export default function PaymentScreen() {
       }));
 
       const payload = {
-        userId: USER_ID,
+        userId: user._id, // 👈 hardcoded USER_ID hataya, real user._id
         items: orderItems,
         totalAmount: total,
         orderStatus: "pending",
@@ -120,6 +128,7 @@ export default function PaymentScreen() {
       }
     } catch (err: any) {
       console.error("❌ Error placing order:", err.message);
+      Alert.alert("Error", "Something went wrong while placing your order.");
     } finally {
       setPlacing(false);
     }

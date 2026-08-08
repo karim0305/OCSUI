@@ -1,7 +1,13 @@
+// app/(customer)/account.tsx  (ya jo bhi actual path hai)
+import { useAuthStore } from "@/assets/store/authStore";
+import { useWishlist } from "@/hooks/userWhishlist";
+import axios from "axios";
 import { router } from "expo-router/build/global-state/router";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { OrderApi } from "../../../api/apis"; // adjust path
 
 import {
+  ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
@@ -20,29 +26,93 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
-const stats = [
-  { label: "Orders", value: "18" },
-  { label: "Wishlist", value: "5" },
-  { label: "Reviews", value: "3" },
-];
+const STATUS_COLOR: Record<string, string> = {
+  pending: "#A8825C",
+  confirmed: "#3B4A63",
+  processing: "#3B4A63",
+  shipped: "#B5532A",
+  delivered: "#5C5F4D",
+  cancelled: "#943f1c",
+};
 
-const orders = [
-  {
-    id: "#TW-48217",
-    date: "Jun 23, 2026",
-    status: "In Transit",
-    color: "#B5532A",
-  },
-  {
-    id: "#TW-48109",
-    date: "Jun 10, 2026",
-    status: "Delivered",
-    color: "#5C5F4D",
-  },
-];
+const formatStatus = (s: string) =>
+  s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+const formatDate = (d: string) =>
+  new Date(d).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 
 export default function AccountScreen() {
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const { getWishlist } = useWishlist();
+
   const [loggingOut, setLoggingOut] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [allOrders, setAllOrders] = useState<any[]>([]);
+  const [wishlistCount, setWishlistCount] = useState(0);
+
+  const loadData = useCallback(async () => {
+    if (!user?._id) return;
+
+    try {
+      setLoading(true);
+
+      const [ordersRes, wishlistRes] = await Promise.allSettled([
+        axios.get(OrderApi.getOrders),
+        getWishlist(),
+      ]);
+
+      if (ordersRes.status === "fulfilled" && ordersRes.value.data.success) {
+        const userOrders = ordersRes.value.data.data.filter((o: any) => {
+          const orderUserId =
+            typeof o.userId === "object" ? o.userId?._id : o.userId;
+          return orderUserId === user._id;
+        });
+        setAllOrders(userOrders);
+      }
+
+      if (wishlistRes.status === "fulfilled" && wishlistRes.value) {
+        setWishlistCount(wishlistRes.value.products?.length || 0);
+      }
+    } catch (err: any) {
+      console.error("❌ Error loading account data:", err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?._id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // 👇 stats — real data se
+  const totalOrders = allOrders.length;
+  const stats = [
+    { label: "Orders", value: `${totalOrders}` },
+    { label: "Wishlist", value: `${wishlistCount}` },
+    { label: "Reviews", value: "0" }, // review API abhi connected nahi
+  ];
+
+  // 👇 recent orders jo abhi deliver nahi hue
+  const pendingOrders = [...allOrders]
+    .filter(
+      (o) => o.orderStatus !== "delivered" && o.orderStatus !== "cancelled",
+    )
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, 5)
+    .map((o) => ({
+      id: o.orderNumber,
+      date: formatDate(o.createdAt),
+      status: formatStatus(o.orderStatus),
+      color: STATUS_COLOR[o.orderStatus] || theme.gray,
+    }));
 
   const handleLogout = () => {
     Alert.alert(
@@ -56,14 +126,8 @@ export default function AccountScreen() {
           onPress: async () => {
             try {
               setLoggingOut(true);
-
-              // TODO: yahan real auth clear logic aayega
-              // e.g. await AsyncStorage.removeItem("authToken");
-              // ya auth context se logout() call karein
-
-              // TODO: clear admin session/token here
+              logout(); // 👈 authStore se user + token clear
               router.replace("/login");
-              // apni actual login route se replace karein
             } catch (err: any) {
               console.error("❌ Error logging out:", err.message);
               Alert.alert("Error", "Something went wrong while logging out.");
@@ -76,6 +140,18 @@ export default function AccountScreen() {
       { cancelable: true },
     );
   };
+
+  const displayName = user?.name || "Guest";
+  const displayEmail = user?.email || "";
+  const avatarLetter = displayName.charAt(0).toUpperCase();
+
+  if (loading) {
+    return (
+      <View style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color={theme.rust} />
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -90,23 +166,25 @@ export default function AccountScreen() {
         </Text>
       </View>
 
-      {/* PROFILE */}
+      {/* PROFILE — real user */}
       <View style={styles.profile}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>A</Text>
+          <Text style={styles.avatarText}>{avatarLetter}</Text>
         </View>
 
         <View>
-          <Text style={styles.name}>Amelia Cross</Text>
-          <Text style={styles.email}>amelia.cross@mail.com</Text>
+          <Text style={styles.name}>{displayName}</Text>
+          <Text style={styles.email}>{displayEmail}</Text>
 
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>GOLD MEMBER</Text>
+            <Text style={styles.badgeText}>
+              {(user?.role || "MEMBER").toUpperCase()}
+            </Text>
           </View>
         </View>
       </View>
 
-      {/* STATS */}
+      {/* STATS — real data */}
       <View style={styles.statsRow}>
         {stats.map((s, i) => (
           <View key={i} style={styles.statCard}>
@@ -116,28 +194,38 @@ export default function AccountScreen() {
         ))}
       </View>
 
-      {/* RECENT ORDERS */}
+      {/* RECENT (UNDELIVERED) ORDERS */}
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Recent Orders</Text>
-        <Text style={styles.viewAll}>View all</Text>
+        <TouchableOpacity
+          onPress={() => router.push("/ccomponents/trackorder")}
+        >
+          <Text style={styles.viewAll}>View all</Text>
+        </TouchableOpacity>
       </View>
 
-      {orders.map((o, i) => (
-        <View key={i} style={styles.orderCard}>
-          <View>
-            <Text style={styles.orderId}>{o.id}</Text>
-            <Text style={styles.orderDate}>{o.date}</Text>
-          </View>
+      {pendingOrders.length === 0 ? (
+        <Text style={{ color: theme.gray, fontSize: 12, marginTop: 10 }}>
+          No pending orders 🎉
+        </Text>
+      ) : (
+        pendingOrders.map((o, i) => (
+          <View key={i} style={styles.orderCard}>
+            <View>
+              <Text style={styles.orderId}>{o.id}</Text>
+              <Text style={styles.orderDate}>{o.date}</Text>
+            </View>
 
-          <View style={[styles.status, { backgroundColor: o.color + "20" }]}>
-            <Text style={[styles.statusText, { color: o.color }]}>
-              {o.status}
-            </Text>
+            <View style={[styles.status, { backgroundColor: o.color + "20" }]}>
+              <Text style={[styles.statusText, { color: o.color }]}>
+                {o.status}
+              </Text>
+            </View>
           </View>
-        </View>
-      ))}
+        ))
+      )}
 
-      {/* MENU */}
+      {/* MENU — static rakha hua hai */}
       <View style={styles.menu}>
         <TouchableOpacity
           style={styles.menuItem}
@@ -192,11 +280,8 @@ export default function AccountScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: theme.bone,
-    paddingHorizontal: 22,
-  },
+  container: { flex: 1, backgroundColor: theme.bone, paddingHorizontal: 22 },
+  centered: { alignItems: "center", justifyContent: "center" },
 
   header: {
     flexDirection: "row",
@@ -204,16 +289,8 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     alignItems: "center",
   },
-
-  title: {
-    fontSize: 19,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  settings: {
-    fontSize: 18,
-  },
+  title: { fontSize: 19, fontWeight: "700", color: theme.ink },
+  settings: { fontSize: 18 },
 
   profile: {
     flexDirection: "row",
@@ -221,7 +298,6 @@ const styles = StyleSheet.create({
     gap: 14,
     marginTop: 22,
   },
-
   avatar: {
     width: 64,
     height: 64,
@@ -230,25 +306,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-
-  avatarText: {
-    color: theme.bone,
-    fontSize: 22,
-    fontWeight: "600",
-  },
-
-  name: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  email: {
-    fontSize: 12,
-    color: theme.gray,
-    marginTop: 2,
-  },
-
+  avatarText: { color: theme.bone, fontSize: 22, fontWeight: "600" },
+  name: { fontSize: 18, fontWeight: "700", color: theme.ink },
+  email: { fontSize: 12, color: theme.gray, marginTop: 2 },
   badge: {
     marginTop: 6,
     backgroundColor: "#e6decb",
@@ -257,12 +317,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     alignSelf: "flex-start",
   },
-
-  badgeText: {
-    fontSize: 10,
-    fontWeight: "700",
-    color: theme.olive,
-  },
+  badgeText: { fontSize: 10, fontWeight: "700", color: theme.olive },
 
   statsRow: {
     flexDirection: "row",
@@ -270,7 +325,6 @@ const styles = StyleSheet.create({
     marginTop: 20,
     gap: 8,
   },
-
   statCard: {
     flex: 1,
     backgroundColor: theme.white,
@@ -280,35 +334,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderRadius: 8,
   },
-
-  statValue: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  statLabel: {
-    fontSize: 10.5,
-    color: theme.gray,
-  },
+  statValue: { fontSize: 18, fontWeight: "700", color: theme.ink },
+  statLabel: { fontSize: 10.5, color: theme.gray },
 
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: 22,
   },
-
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  viewAll: {
-    fontSize: 11.5,
-    color: theme.rust,
-    fontWeight: "600",
-  },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: theme.ink },
+  viewAll: { fontSize: 11.5, color: theme.rust, fontWeight: "600" },
 
   orderCard: {
     flexDirection: "row",
@@ -320,36 +355,17 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     marginTop: 10,
   },
-
-  orderId: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  orderDate: {
-    fontSize: 11,
-    color: theme.gray,
-    marginTop: 2,
-  },
-
+  orderId: { fontSize: 13, fontWeight: "700", color: theme.ink },
+  orderDate: { fontSize: 11, color: theme.gray, marginTop: 2 },
   status: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 12,
     justifyContent: "center",
   },
+  statusText: { fontSize: 10.5, fontWeight: "600" },
 
-  statusText: {
-    fontSize: 10.5,
-    fontWeight: "600",
-  },
-
-  menu: {
-    marginTop: 24,
-    marginBottom: 30,
-  },
-
+  menu: { marginTop: 24, marginBottom: 30 },
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
@@ -357,20 +373,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: theme.line,
   },
-
-  menuIcon: {
-    width: 28,
-    fontSize: 16,
-  },
-
-  menuText: {
-    flex: 1,
-    fontSize: 13.5,
-    color: theme.ink,
-  },
-
-  chevron: {
-    fontSize: 18,
-    color: theme.gray,
-  },
+  menuIcon: { width: 28, fontSize: 16 },
+  menuText: { flex: 1, fontSize: 13.5, color: theme.ink },
+  chevron: { fontSize: 18, color: theme.gray },
 });

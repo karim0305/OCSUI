@@ -79,6 +79,19 @@ export const OrderApi = {
   deleteOrder: (id: string) => `${baseUrl}/orders/${id}`,
 };
 
+// NOTIFICATION
+export const NotificationApi = {
+  createNotification: `${baseUrl}/notifications`,
+
+  getNotifications: `${baseUrl}/notifications`,
+
+  getUnreadCount: `${baseUrl}/notifications/unread-count`,
+
+  markAsRead: (id: string) => `${baseUrl}/notifications/${id}/read`,
+
+  deleteNotification: (id: string) => `${baseUrl}/notifications/${id}`,
+};
+
 export const ReviewApi = {
   getReviews: "https://dummyjson.com/comments?limit=6",
 };

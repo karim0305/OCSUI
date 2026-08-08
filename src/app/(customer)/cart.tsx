@@ -1,3 +1,4 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { Feather, Ionicons } from "@expo/vector-icons";
 import axios from "axios";
 import { router } from "expo-router";
@@ -14,7 +15,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { CartApi } from "../../../api/apis"; // adjust path to your actual constants file
+import { CartApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -25,8 +26,6 @@ const theme = {
   white: "#FFFFFF",
   line: "rgba(28,27,26,0.12)",
 };
-
-const USER_ID = "65f123456789abcd12345671"; // TODO: real logged-in user id se replace karein
 
 /* ---------------- TYPES ---------------- */
 
@@ -82,15 +81,21 @@ const UpdateCartItems = async (cartId: string, items: CartItem[]) => {
 /* ---------------- COMPONENT ---------------- */
 
 export default function CartScreen() {
+  const user = useAuthStore((state) => state.user); // 👈 real logged-in user
+
   const [cart, setCart] = useState<CartData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
 
   const loadCart = useCallback(async () => {
-    const data = await GetCartByUser(USER_ID);
+    if (!user?._id) {
+      setCart(null);
+      return;
+    }
+    const data = await GetCartByUser(user._id); // 👈 hardcoded USER_ID hataya
     setCart(data);
-  }, []);
+  }, [user?._id]);
 
   useEffect(() => {
     (async () => {
@@ -115,11 +120,10 @@ export default function CartScreen() {
           ? { ...item, quantity: item.quantity + delta }
           : item,
       )
-      .filter((item) => item.quantity > 0); // 0 ho jaye to remove ho jaye
+      .filter((item) => item.quantity > 0);
 
     setUpdatingItemId(itemId);
 
-    // Optimistic update: turant UI update karo, phir backend confirm karega
     const newTotal = updatedItems.reduce(
       (sum, i) => sum + i.price * i.quantity,
       0,
@@ -130,7 +134,6 @@ export default function CartScreen() {
     if (result) {
       setCart(result);
     } else {
-      // Fail ho to purana state wapas laao
       await loadCart();
     }
 
@@ -162,7 +165,7 @@ export default function CartScreen() {
   const subtotal =
     cart?.items.reduce((s, i) => s + i.price * i.quantity, 0) || 0;
   const shipping = subtotal > 0 ? 6 : 0;
-  const discount = 0; // promo code logic baad me
+  const discount = 0;
   const total = subtotal - discount + shipping;
 
   if (loading) {
@@ -241,8 +244,7 @@ export default function CartScreen() {
               <View style={styles.divider} />
               <Row label="Total" value={`Rs ${total}`} bold />
             </View>
-            {/* CHECKOUT    // In CartScreen, update the checkout button: */}
-
+            {/* CHECKOUT */}
             <TouchableOpacity
               style={styles.checkoutBtn}
               onPress={() =>
@@ -273,7 +275,6 @@ function CartRow({ item, updating, onIncrease, onDecrease, onRemove }: any) {
 
   return (
     <View style={[styles.cartRow, updating && { opacity: 0.5 }]}>
-      {/* IMAGE */}
       {image ? (
         <Image
           source={{ uri: image }}
@@ -284,7 +285,6 @@ function CartRow({ item, updating, onIncrease, onDecrease, onRemove }: any) {
         <View style={[styles.image, { backgroundColor: theme.line }]} />
       )}
 
-      {/* DETAILS */}
       <View style={{ flex: 1 }}>
         <View style={styles.rowTop}>
           <View style={{ flex: 1 }}>
@@ -301,7 +301,6 @@ function CartRow({ item, updating, onIncrease, onDecrease, onRemove }: any) {
           </TouchableOpacity>
         </View>
 
-        {/* QTY + PRICE */}
         <View style={styles.rowBottom}>
           <View style={styles.qtyBox}>
             <TouchableOpacity onPress={onDecrease} disabled={updating}>
@@ -319,6 +318,7 @@ function CartRow({ item, updating, onIncrease, onDecrease, onRemove }: any) {
     </View>
   );
 }
+
 /* ---------------- EMPTY STATE ---------------- */
 
 type EmptyStateProps = {
@@ -352,6 +352,7 @@ function EmptyState({
     </View>
   );
 }
+
 /* ---------------- ROW COMPONENT ---------------- */
 
 function Row({ label, value, color, bold }: any) {
@@ -372,31 +373,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 22,
     paddingTop: 10,
   },
-
   centered: { alignItems: "center", justifyContent: "center" },
-
   emptyState: {
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 80,
   },
-
-  emptyText: {
-    fontSize: 14,
-    color: theme.gray,
-    marginBottom: 10,
-  },
-
-  emptyLink: {
-    fontSize: 13,
-    color: theme.rust,
-    fontWeight: "700",
-  },
-
-  list: {
-    marginTop: 10,
-  },
-
+  emptyText: { fontSize: 14, color: theme.gray, marginBottom: 10 },
+  emptyLink: { fontSize: 13, color: theme.rust, fontWeight: "700" },
+  list: { marginTop: 10 },
   cartRow: {
     flexDirection: "row",
     paddingVertical: 14,
@@ -404,38 +389,16 @@ const styles = StyleSheet.create({
     borderBottomColor: theme.line,
     gap: 12,
   },
-
-  image: {
-    width: 74,
-    height: 88,
-    borderRadius: 6,
-  },
-
-  rowTop: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-
-  name: {
-    fontSize: 13.5,
-    fontWeight: "600",
-    color: theme.ink,
-    marginTop: 2,
-  },
-
-  meta: {
-    fontSize: 11.5,
-    color: theme.gray,
-    marginTop: 3,
-  },
-
+  image: { width: 74, height: 88, borderRadius: 6 },
+  rowTop: { flexDirection: "row", justifyContent: "space-between" },
+  name: { fontSize: 13.5, fontWeight: "600", color: theme.ink, marginTop: 2 },
+  meta: { fontSize: 11.5, color: theme.gray, marginTop: 3 },
   rowBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginTop: 10,
     alignItems: "center",
   },
-
   qtyBox: {
     flexDirection: "row",
     borderWidth: 1.5,
@@ -444,7 +407,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 6,
   },
-
   qtyBtn: {
     width: 26,
     height: 26,
@@ -453,25 +415,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: theme.ink,
   },
-
-  qty: {
-    width: 20,
-    textAlign: "center",
-    fontWeight: "700",
-  },
-
-  price: {
-    fontSize: 14.5,
-    fontWeight: "600",
-    color: theme.ink,
-  },
-
-  promo: {
-    flexDirection: "row",
-    marginTop: 16,
-    gap: 8,
-  },
-
+  qty: { width: 20, textAlign: "center", fontWeight: "700" },
+  price: { fontSize: 14.5, fontWeight: "600", color: theme.ink },
+  promo: { flexDirection: "row", marginTop: 16, gap: 8 },
   input: {
     flex: 1,
     backgroundColor: theme.white,
@@ -481,7 +427,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     color: theme.ink,
   },
-
   applyBtn: {
     paddingHorizontal: 18,
     justifyContent: "center",
@@ -489,12 +434,7 @@ const styles = StyleSheet.create({
     borderColor: theme.line,
     backgroundColor: theme.white,
   },
-
-  applyText: {
-    fontWeight: "600",
-    color: theme.ink,
-  },
-
+  applyText: { fontWeight: "600", color: theme.ink },
   summary: {
     marginTop: 18,
     paddingTop: 16,
@@ -502,30 +442,14 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: theme.line,
   },
-
   summaryRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     marginBottom: 6,
   },
-
-  summaryText: {
-    fontSize: 13,
-    color: theme.olive,
-  },
-
-  bold: {
-    fontSize: 17,
-    fontWeight: "700",
-    color: theme.ink,
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: theme.line,
-    marginVertical: 10,
-  },
-
+  summaryText: { fontSize: 13, color: theme.olive },
+  bold: { fontSize: 17, fontWeight: "700", color: theme.ink },
+  divider: { height: 1, backgroundColor: theme.line, marginVertical: 10 },
   checkoutBtn: {
     marginTop: 16,
     backgroundColor: theme.rust,
@@ -534,12 +458,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     marginBottom: 20,
   },
-
-  checkoutText: {
-    color: theme.bone,
-    fontWeight: "700",
-  },
-
+  checkoutText: { color: theme.bone, fontWeight: "700" },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -547,26 +466,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     marginBottom: 10,
   },
-
-  left: {
-    width: 40,
-    alignItems: "flex-start",
-  },
-
-  right: {
-    width: 40,
-  },
-
-  backIcon: {
-    fontSize: 24,
-    color: "#1C1B1A",
-  },
-
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#1C1B1A",
-  },
+  left: { width: 40, alignItems: "flex-start" },
+  right: { width: 40 },
+  backIcon: { fontSize: 24, color: "#1C1B1A" },
+  headerTitle: { fontSize: 18, fontWeight: "700", color: "#1C1B1A" },
   emptyContent: {
     flex: 1,
     justifyContent: "center",
@@ -574,7 +477,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 60,
   },
-
   iconCircle: {
     width: 96,
     height: 96,
@@ -587,14 +489,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 24,
   },
-
   emptyTitle: {
     fontSize: 20,
     fontWeight: "700",
     color: theme.ink,
     textAlign: "center",
   },
-
   emptyBody: {
     marginTop: 10,
     fontSize: 13,
@@ -603,7 +503,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     paddingHorizontal: 12,
   },
-
   emptyButton: {
     marginTop: 28,
     width: "100%",
@@ -612,7 +511,6 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     alignItems: "center",
   },
-
   emptyButtonText: {
     color: theme.bone,
     fontWeight: "700",

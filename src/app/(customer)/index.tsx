@@ -1,13 +1,12 @@
+// app/(customer)/index.tsx
+import { getProducts, Product } from "@/../api/products";
+import { useAuthStore } from "@/assets/store/authStore";
 import { NotificationSheet } from "@/components/NotificationSheet";
+import { ProductCard } from "@/components/ProductCard";
 import { useNotificationSheet } from "@/hooks/useNotificationSheet";
 import { Ionicons } from "@expo/vector-icons";
-import axios from "axios";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ProductApi } from "../../../api/apis"; // adjust path to your actual constants file
-
-import { useCart } from "@/hooks/useCart";
-import { useWishlist } from "@/hooks/userWhishlist";
 import {
   ActivityIndicator,
   Image,
@@ -28,28 +27,6 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
-/* ---------------- TYPES ---------------- */
-
-type Product = {
-  id: string;
-  productName: string;
-  brand: string;
-  category: string;
-  description: string;
-  price: number;
-  stockQty: number;
-  sizes: string[];
-  colors: string[];
-  images: string[];
-  isNewArrival: boolean;
-  isFeatured: boolean;
-  isPublished: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
-/* ---------------- STATIC FALLBACK COLORS FOR CATEGORIES ---------------- */
-
 const categoryColors = [
   "#A8825C",
   "#3B4A63",
@@ -59,50 +36,16 @@ const categoryColors = [
   "#8A8680",
 ];
 
-/* ---------------- API CALL ---------------- */
-
-const GetProducts = async (): Promise<Product[]> => {
-  try {
-    const res = await axios.get(ProductApi.getProducts);
-
-    if (res.data.success) {
-      return res.data.data.map((p: any, index: number) => ({
-        id: p._id || index.toString(),
-        productName: p.productName || "",
-        brand: p.brand || "",
-        category: p.category || "",
-        description: p.description || "",
-        price: p.price || 0,
-        stockQty: p.stockQty || 0,
-        sizes: Array.isArray(p.sizes) ? p.sizes : [],
-        colors: Array.isArray(p.colors) ? p.colors : [],
-        images: Array.isArray(p.images) ? p.images : [],
-        isNewArrival: p.isNewArrival ?? false,
-        isFeatured: p.isFeatured ?? false,
-        isPublished: p.isPublished ?? false,
-        createdAt: p.createdAt || "",
-        updatedAt: p.updatedAt || "",
-      }));
-    }
-
-    return [];
-  } catch (err: any) {
-    console.error("❌ Error fetching products:", err.message);
-    return [];
-  }
-};
-
-/* ---------------- COMPONENT ---------------- */
-
 export default function HomeScreen() {
   const notif = useNotificationSheet();
+  const user = useAuthStore((state) => state.user); // 👈 real user auth se
 
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadProducts = useCallback(async () => {
-    const data = await GetProducts();
+    const data = await getProducts();
     setProducts(data);
   }, []);
 
@@ -120,31 +63,28 @@ export default function HomeScreen() {
     setRefreshing(false);
   };
 
-  // ✅ Dynamic categories derived from fetched products (hooks must live inside component)
   const categories = useMemo(() => {
     const unique = Array.from(
       new Set(products.map((p) => p.category).filter(Boolean)),
     );
     return unique.map((name, i) => {
-      // Pehla product jo is category ka ho, uski image le lo
       const sample = products.find((p) => p.category === name && p.images?.[0]);
       return {
         name,
-        color: categoryColors[i % categoryColors.length], // fallback agar image na ho
+        color: categoryColors[i % categoryColors.length],
         image: sample?.images?.[0] || null,
       };
     });
   }, [products]);
-  // ✅ Dynamic brands derived from fetched products
+
   const brands = useMemo(() => {
     return Array.from(new Set(products.map((p) => p.brand).filter(Boolean)));
   }, [products]);
 
-  // Derived slices from the live data instead of dummy `products`
   const published = products.filter((p) => p.isPublished);
   const featured = published.filter((p) => p.isFeatured).slice(0, 2);
   const newArrivals = published.filter((p) => p.isNewArrival).slice(0, 2);
-  const bestSellers = published.slice(0, 2); // swap for a real "bestSeller" flag if you add one
+  const bestSellers = published.slice(0, 2);
 
   if (loading) {
     return (
@@ -164,11 +104,11 @@ export default function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }
       >
-        {/* HEADER */}
+        {/* HEADER — real user data */}
         <View style={styles.header}>
           <View>
             <Text style={styles.small}>Good morning,</Text>
-            <Text style={styles.name}>Amelia ✦</Text>
+            <Text style={styles.name}>{user?.name || "Guest"} ✦</Text>
           </View>
 
           <View style={styles.iconRow}>
@@ -189,6 +129,14 @@ export default function HomeScreen() {
                 color="#F2EDE4"
               />
             </TouchableOpacity>
+
+            {user?.image ? (
+              <Image source={{ uri: user.image }} style={styles.avatar} />
+            ) : (
+              <View style={styles.iconCircle}>
+                <Ionicons name="person" size={18} color="#F2EDE4" />
+              </View>
+            )}
           </View>
         </View>
 
@@ -211,7 +159,15 @@ export default function HomeScreen() {
         </View>
 
         {/* CATEGORIES */}
-        <SectionTitle title="Categories" />
+        <SectionTitle
+          title="Categories"
+          onViewAll={() =>
+            router.push({
+              pathname: "/ccomponents/productlisting",
+              params: { type: "all", title: "All Products" },
+            })
+          }
+        />
         {categories.length === 0 ? (
           <EmptyState label="No categories yet" />
         ) : (
@@ -221,7 +177,16 @@ export default function HomeScreen() {
                 <TouchableOpacity
                   key={i}
                   style={styles.category}
-                  onPress={() => router.push("/ccomponents/categorylisting")}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/ccomponents/productlisting",
+                      params: {
+                        type: "category",
+                        value: c.name,
+                        title: c.name,
+                      },
+                    })
+                  }
                 >
                   {c.image ? (
                     <Image
@@ -245,20 +210,46 @@ export default function HomeScreen() {
         )}
 
         {/* BRANDS */}
-        <SectionTitle title="Brands" />
+        <SectionTitle
+          title="Brands"
+          onViewAll={() =>
+            router.push({
+              pathname: "/ccomponents/productlisting",
+              params: { type: "all", title: "All Products" },
+            })
+          }
+        />
         {brands.length === 0 ? (
           <EmptyState label="No brands yet" />
         ) : (
           <View style={styles.brandRow}>
             {brands.map((b, i) => (
-              <View key={i} style={styles.brandCard}>
+              <TouchableOpacity
+                key={i}
+                style={styles.brandCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/ccomponents/productlisting",
+                    params: { type: "brand", value: b, title: b },
+                  })
+                }
+              >
                 <Text style={styles.brandText}>{b}</Text>
-              </View>
+              </TouchableOpacity>
             ))}
           </View>
         )}
+
         {/* FEATURED PRODUCTS */}
-        <SectionTitle title="Featured Products" />
+        <SectionTitle
+          title="Featured Products"
+          onViewAll={() =>
+            router.push({
+              pathname: "/ccomponents/productlisting",
+              params: { type: "featured", title: "Featured Products" },
+            })
+          }
+        />
         {featured.length === 0 ? (
           <EmptyState label="No featured products yet" />
         ) : (
@@ -281,7 +272,15 @@ export default function HomeScreen() {
         )}
 
         {/* NEW ARRIVALS */}
-        <SectionTitle title="New Arrivals" />
+        <SectionTitle
+          title="New Arrivals"
+          onViewAll={() =>
+            router.push({
+              pathname: "/ccomponents/productlisting",
+              params: { type: "newArrival", title: "New Arrivals" },
+            })
+          }
+        />
         {newArrivals.length === 0 ? (
           <EmptyState label="No new arrivals yet" />
         ) : (
@@ -304,7 +303,15 @@ export default function HomeScreen() {
         )}
 
         {/* BEST SELLERS */}
-        <SectionTitle title="Best Sellers" />
+        <SectionTitle
+          title="Best Sellers"
+          onViewAll={() =>
+            router.push({
+              pathname: "/ccomponents/productlisting",
+              params: { type: "bestSeller", title: "Best Sellers" },
+            })
+          }
+        />
         {bestSellers.length === 0 ? (
           <EmptyState label="No products yet" />
         ) : (
@@ -333,13 +340,19 @@ export default function HomeScreen() {
   );
 }
 
-/* ---------------- SUB COMPONENTS ---------------- */
-
-function SectionTitle({ title }: { title: string }) {
+function SectionTitle({
+  title,
+  onViewAll,
+}: {
+  title: string;
+  onViewAll?: () => void;
+}) {
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      <Text style={styles.viewAll}>View all</Text>
+      <TouchableOpacity onPress={onViewAll}>
+        <Text style={styles.viewAll}>View all</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -352,84 +365,6 @@ function EmptyState({ label }: { label: string }) {
   );
 }
 
-export function ProductCard({ item }: { item: Product }) {
-  const { addToCart, addingToCart } = useCart();
-  const { toggleWishlist } = useWishlist();
-  const [isWishlisted, setIsWishlisted] = useState(false);
-  const [wishlistLoading, setWishlistLoading] = useState(false);
-
-  const handleAddToCart = () => {
-    addToCart({
-      productId: item.id,
-      productName: item.productName,
-      price: item.price,
-      quantity: 1,
-      size: item.sizes?.[0],
-      color: item.colors?.[0],
-    });
-  };
-
-  const handleToggleWishlist = async () => {
-    setWishlistLoading(true);
-    const result = await toggleWishlist(item.id);
-    setIsWishlisted(result.added);
-    setWishlistLoading(false);
-  };
-
-  return (
-    <View style={styles.card}>
-      <View style={styles.imageWrapper}>
-        {item.images?.[0] ? (
-          <Image
-            source={{ uri: item.images[0] }}
-            style={styles.imageBox}
-            resizeMode="cover"
-          />
-        ) : (
-          <View style={styles.imageBox} />
-        )}
-
-        {/* WISHLIST ICON - top right */}
-        <TouchableOpacity
-          style={[styles.cardIconBtn, styles.wishlistBtn]}
-          onPress={handleToggleWishlist}
-          disabled={wishlistLoading}
-        >
-          {wishlistLoading ? (
-            <ActivityIndicator size="small" color={theme.ink} />
-          ) : (
-            <Ionicons
-              name={isWishlisted ? "heart" : "heart-outline"}
-              size={14}
-              color={isWishlisted ? theme.rust : theme.ink}
-            />
-          )}
-        </TouchableOpacity>
-
-        {/* ADD TO CART ICON - bottom right */}
-        <TouchableOpacity
-          style={[styles.cardIconBtn, styles.cartBtn]}
-          onPress={handleAddToCart}
-          disabled={addingToCart}
-        >
-          {addingToCart ? (
-            <ActivityIndicator size="small" color={theme.ink} />
-          ) : (
-            <Ionicons name="cart-outline" size={14} color={theme.ink} />
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <Text style={styles.productName} numberOfLines={1}>
-        {item.productName}
-      </Text>
-      <Text style={styles.price}>Rs {item.price}</Text>
-    </View>
-  );
-}
-
-/* ---------------- STYLES ---------------- */
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.bone },
   centered: { alignItems: "center", justifyContent: "center" },
@@ -438,11 +373,12 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     padding: 20,
   },
   small: { color: theme.gray, fontSize: 11 },
   name: { color: theme.ink, fontSize: 19, fontWeight: "700" },
-  iconRow: { flexDirection: "row", gap: 10 },
+  iconRow: { flexDirection: "row", gap: 10, alignItems: "center" },
   iconCircle: {
     width: 38,
     height: 38,
@@ -451,6 +387,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  avatar: { width: 38, height: 38, borderRadius: 19 },
   searchBox: {
     marginHorizontal: 20,
     borderWidth: 1,
@@ -510,42 +447,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     justifyContent: "space-between",
     marginTop: 10,
-  },
-  card: {
-    width: "100%",
-    backgroundColor: theme.white,
-    borderWidth: 1,
-    borderColor: theme.line,
-    padding: 10,
-    marginBottom: 12,
-  },
-  imageBox: { height: 90, backgroundColor: "#ddd", borderRadius: 6 },
-  productName: { fontSize: 12, fontWeight: "600", color: theme.ink },
-  price: { fontSize: 11, color: theme.gray, marginTop: 4 },
-  imageWrapper: {
-    position: "relative",
-    marginBottom: 8,
-  },
-  cardIconBtn: {
-    position: "absolute",
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: theme.white,
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.15,
-    shadowRadius: 2,
-    elevation: 2,
-  },
-  wishlistBtn: {
-    top: 6,
-    right: 6,
-  },
-  cartBtn: {
-    bottom: 6,
-    right: 6,
   },
 });
