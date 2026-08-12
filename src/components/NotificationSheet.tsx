@@ -32,6 +32,7 @@ const ICON_MAP: Record<string, keyof typeof Ionicons.glyphMap> = {
   order: "cube",
   promo: "pricetag",
   general: "notifications",
+  user: "person-add", // 👈 naya: "New User Registered" notifications ke liye
 };
 
 function timeAgo(dateStr: string): string {

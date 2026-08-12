@@ -1,8 +1,8 @@
 import { useAuthStore } from "@/assets/store/authStore";
+import { useNotificationStore } from "@/assets/store/notificationStore";
 import { NotificationSheet } from "@/components/NotificationSheet";
 import { useNotificationSheet } from "@/hooks/useNotificationSheet";
 import { Ionicons } from "@expo/vector-icons";
-import axios from "axios";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import {
@@ -14,10 +14,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import {
-  SafeAreaView
-} from "react-native-safe-area-context";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { OrderApi, ProductApi, ReviewApi } from "../../../api/apis"; // ⚠️ ReviewApi assumed — see note below
+import api from "../../../api/axiosInstance"; // adjust path to your actual axios instance
 
 const theme = {
   ink: "#1C1B1A",
@@ -70,6 +69,10 @@ const formatStatus = (s: string) =>
 export default function AdminDashboard() {
   const notif = useNotificationSheet();
   const user = useAuthStore((state) => state.user);
+  const unreadCount = useNotificationStore((state) => state.unreadCount);
+  const fetchUnreadCount = useNotificationStore(
+    (state) => state.fetchUnreadCount,
+  );
 
   const [orders, setOrders] = useState<any[]>([]);
   const [products, setProducts] = useState<any[]>([]);
@@ -78,6 +81,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     fetchAll();
+    fetchUnreadCount(); // 👈 dashboard load hote hi bell badge ke liye count le aao
   }, []);
 
   const fetchAll = async () => {
@@ -85,9 +89,9 @@ export default function AdminDashboard() {
       setLoading(true);
 
       const [ordersRes, productsRes, reviewsRes] = await Promise.allSettled([
-        axios.get(OrderApi.getOrders),
-        axios.get(ProductApi.getProducts),
-        axios.get(ReviewApi.getReviews),
+        api.get(OrderApi.getOrders),
+        api.get(ProductApi.getProducts),
+        api.get(ReviewApi.getReviews),
       ]);
 
       if (ordersRes.status === "fulfilled" && ordersRes.value.data.success) {
@@ -231,6 +235,9 @@ export default function AdminDashboard() {
     .slice(0, 4);
 
   // ---- RECENT ORDERS ----
+  // NOTE: is mapped object ke andar field ka naam "status" hai, "orderStatus" nahi.
+  // Raw backend field "orderStatus" sirf yahan (upar) use hota hai — mapping ke
+  // baad neeche JSX me hamesha "status" hi use karna hai.
   const recentOrders = [...orders]
     .sort(
       (a, b) =>
@@ -297,6 +304,13 @@ export default function AdminDashboard() {
                   size={22}
                   color={theme.bone}
                 />
+                {unreadCount > 0 && (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </Text>
+                  </View>
+                )}
               </TouchableOpacity>
 
               {user?.image ? (
@@ -497,6 +511,25 @@ const styles = StyleSheet.create({
     backgroundColor: theme.ink,
     alignItems: "center",
     justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: -2,
+    right: -2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: theme.rust,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+    borderWidth: 1.5,
+    borderColor: theme.bone,
+  },
+  badgeText: {
+    color: theme.white,
+    fontSize: 9,
+    fontWeight: "700",
   },
   grid: {
     flexDirection: "row",

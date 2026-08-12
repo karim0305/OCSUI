@@ -1,5 +1,5 @@
-export const baseUrl = "https://ocsb-brown.vercel.app/ocsapi";
-// const baseUrl = "http://localhost:3010/tmaapi";
+//export const baseUrl = "https://ocsb-brown.vercel.app/ocsapi";
+export const baseUrl = "http://10.0.2.2:3010/ocsapi";
 
 // AUTH
 export const AuthApi = {

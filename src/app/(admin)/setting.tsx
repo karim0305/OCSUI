@@ -1,9 +1,13 @@
 import { useAuthStore } from "@/assets/store/authStore";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { UserApi } from "../../../api/apis"; // adjust path to match your project
+import api from "../../../api/axiosInstance"; // adjust path if different in your project
 
 import {
+  ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -23,18 +27,110 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
+interface AdminUser {
+  _id?: string;
+  id?: string;
+  name?: string;
+  email: string;
+  phone?: string;
+  cnic?: string;
+  address?: string;
+  adminId?: string;
+  role?: string;
+  image?: string;
+}
+
 export default function AdminAccountSettings() {
+  const authUser = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+
+  const [profile, setProfile] = useState<AdminUser | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
   const [notif, setNotif] = useState(true);
   const [email, setEmail] = useState(true);
   const [security, setSecurity] = useState(true);
   const [dark, setDark] = useState(false);
 
-  const logout = useAuthStore((state) => state.logout);
+  // ---------------- LOAD USER (same simple pattern as AddEditUserModal) ----------------
+  // authStore ka "user" object login response se aata hai aur usme already
+  // pura data hota hai (_id, name, email, phone, cnic, address, role, image...).
+  // Isliye seedha yahin se form fill kar dete hain — jaisa Edit User modal
+  // editingUser prop se seedha form populate karta hai, koi extra fetch chahiye nahi.
+  const userId = (authUser as any)?._id ?? authUser?.id;
+
+  useEffect(() => {
+    if (authUser) {
+      setProfile(authUser as AdminUser);
+    }
+    setLoading(false);
+  }, [authUser]);
+
+  // Optional: background refresh taake latest data mile (agar dusri jagah se
+  // profile update hua ho). Fail ho to bhi authStore wala data screen pe rehta hai.
+  useEffect(() => {
+    if (!userId) return;
+
+    const refreshUser = async () => {
+      try {
+        const response = await api.get(UserApi.getUser(userId));
+        const raw = response.data;
+        const userData = raw?.data ?? raw; // wrapped {success,data} ya raw document, dono chalega
+
+        if (userData && (userData._id || userData.id)) {
+          setProfile(userData);
+        }
+      } catch (error: any) {
+        console.log(error.response?.data || error.message);
+        // silently ignore — authStore wala data already dikh raha hai
+      }
+    };
+
+    refreshUser();
+  }, [userId]);
+
+  const updateField = (field: keyof AdminUser, value: string) => {
+    setProfile((prev) => (prev ? { ...prev, [field]: value } : prev));
+  };
+
+  // ---------------- SAVE ----------------
+  const handleSave = async () => {
+    if (!userId) return;
+
+    try {
+      setSaving(true);
+
+      // Backend agar PUT expect kare to api.patch ko api.put kar dena
+      const response = await api.patch(UserApi.updateUser(userId), {
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone,
+      });
+
+      if (response.data.success) {
+        Alert.alert("Saved", "Account information updated successfully");
+      }
+    } catch (error: any) {
+      console.log(error.response?.data || error.message);
+      Alert.alert("Error", "Failed to save changes");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleLogout = () => {
     logout();
     router.replace("/login");
   };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator color={theme.rust} size="large" />
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -49,10 +145,10 @@ export default function AdminAccountSettings() {
       </View>
 
       {/* PROFILE */}
-      <View style={styles.profileRow}>
+      {/* <View style={styles.profileRow}>
         <View style={styles.avatar}>
           <Text style={{ color: theme.bone, fontSize: 20, fontWeight: "700" }}>
-            A
+            {profile?.name?.charAt(0)?.toUpperCase() || "A"}
           </Text>
         </View>
 
@@ -60,16 +156,38 @@ export default function AdminAccountSettings() {
           <Text style={styles.h1}>Change Photo</Text>
           <Text style={styles.sub}>JPG or PNG, max 5MB</Text>
         </View>
-      </View>
+      </View> */}
 
       {/* INPUTS */}
       <Text style={styles.section}>Admin Information</Text>
 
-      <Input label="Full Name" value="Amelia Cross" />
-      <Input label="Email Address" value="amelia.cross@admin.com" />
-      <Input label="Phone Number" value="+92 300 1234567" />
-      <Input label="Admin ID" value="ADM-00214" />
-      <Input label="Role / Department" value="Store Manager" />
+      <Input
+        label="Full Name"
+        value={profile?.name ?? ""}
+        onChangeText={(text) => updateField("name", text)}
+      />
+      <Input
+        label="Email Address"
+        value={profile?.email ?? ""}
+        onChangeText={(text) => updateField("email", text)}
+        keyboardType="email-address"
+      />
+      <Input
+        label="Phone Number"
+        value={profile?.phone ?? ""}
+        onChangeText={(text) => updateField("phone", text)}
+        keyboardType="phone-pad"
+      />
+      <Input
+        label="Admin ID"
+        value={profile?.adminId ?? "—"}
+        editable={false}
+      />
+      <Input
+        label="Role / Department"
+        value={profile?.role ?? "—"}
+        editable={false}
+      />
 
       {/* TOGGLES */}
       <Text style={styles.section}>Preferences</Text>
@@ -102,8 +220,10 @@ export default function AdminAccountSettings() {
       {/* SECURITY */}
       <Text style={styles.section}>Security</Text>
 
-      <Row label="Change Password" />
-      <Row label="Two-Factor Authentication" />
+      <Row
+        label="Change Password"
+        onPress={() => router.push("../../forget")}
+      />
 
       <Row
         label="Manage Admin Access"
@@ -120,8 +240,16 @@ export default function AdminAccountSettings() {
       />
 
       {/* BUTTONS */}
-      <TouchableOpacity style={styles.saveBtn}>
-        <Text style={styles.saveText}>SAVE CHANGES</Text>
+      <TouchableOpacity
+        style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+        onPress={handleSave}
+        disabled={saving}
+      >
+        {saving ? (
+          <ActivityIndicator color={theme.bone} />
+        ) : (
+          <Text style={styles.saveText}>SAVE CHANGES</Text>
+        )}
       </TouchableOpacity>
 
       <TouchableOpacity style={styles.deleteBtn}>
@@ -133,11 +261,29 @@ export default function AdminAccountSettings() {
 
 /* ---------- COMPONENTS ---------- */
 
-function Input({ label, value }) {
+function Input({
+  label,
+  value,
+  onChangeText,
+  editable = true,
+  keyboardType,
+}: {
+  label: string;
+  value: string;
+  onChangeText?: (text: string) => void;
+  editable?: boolean;
+  keyboardType?: any;
+}) {
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} defaultValue={value} />
+      <TextInput
+        style={[styles.input, !editable && { color: theme.gray }]}
+        value={value}
+        onChangeText={onChangeText}
+        editable={editable}
+        keyboardType={keyboardType}
+      />
     </View>
   );
 }
@@ -183,6 +329,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.bone,
     paddingHorizontal: 22,
+  },
+
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: theme.bone,
+    alignItems: "center",
+    justifyContent: "center",
   },
 
   header: {

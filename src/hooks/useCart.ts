@@ -1,7 +1,10 @@
-import axios from "axios";
+import { router } from "expo-router";
 import { useState } from "react";
 import Toast from "react-native-toast-message";
+
+import { useAuthStore } from "@/assets/store/authStore"; // adjust path if different in your project
 import { CartApi } from "../../api/apis"; // adjust path to your actual constants file
+import api from "../../api/axiosInstance"; // adjust path to your actual axios instance
 
 export type CartItem = {
   productId: string;
@@ -14,19 +17,32 @@ export type CartItem = {
 
 export function useCart() {
   const [addingToCart, setAddingToCart] = useState(false);
+  const authUser = useAuthStore((state) => state.user);
 
   const addToCart = async (item: CartItem) => {
+    // authStore ka User object me id field "_id" hai (backend/Mongo se aata hai),
+    // "id" nahi — dono support kar rahe hain taake future-proof rahe
+    const userId = (authUser as any)?._id ?? authUser?.id;
+
+    if (!userId) {
+      Toast.show({
+        type: "error",
+        text1: "Please log in",
+        text2: "You need to be logged in to add items to your cart.",
+      });
+      router.push("/login"); // adjust to your actual login route
+      return false;
+    }
+
     try {
       setAddingToCart(true);
-
-      const userId = "65f123456789abcd12345671"; // TODO: replace with real logged-in user id
 
       const payload = {
         userId,
         items: [item],
       };
 
-      const res = await axios.post(CartApi.createCart, payload);
+      const res = await api.post(CartApi.createCart, payload);
 
       if (res.data.success) {
         Toast.show({

@@ -7,7 +7,7 @@ export type NotificationItem = {
   _id: string;
   title: string;
   body: string;
-  type: "order" | "promo" | "general";
+  type: "order" | "promo" | "general" | "user"; // 👈 "user" add kiya (backend enum se match)
   data?: Record<string, any>;
   isRead: boolean;
   status: string;

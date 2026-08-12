@@ -1,8 +1,8 @@
 import { useAuthStore } from "@/assets/store/authStore";
 import { Feather, Ionicons } from "@expo/vector-icons";
-import axios from "axios";
-import { router } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import api from "../../../api/axiosInstance"; // adjust path to your actual axios instance
 
 import {
   ActivityIndicator,
@@ -57,7 +57,7 @@ type CartData = {
 
 const GetCartByUser = async (userId: string): Promise<CartData | null> => {
   try {
-    const res = await axios.get(CartApi.getCartByUser(userId));
+    const res = await api.get(CartApi.getCartByUser(userId));
     if (res.data.success) {
       return res.data.data;
     }
@@ -70,7 +70,7 @@ const GetCartByUser = async (userId: string): Promise<CartData | null> => {
 
 const UpdateCartItems = async (cartId: string, items: CartItem[]) => {
   try {
-    const res = await axios.patch(CartApi.updateCart(cartId), { items });
+    const res = await api.patch(CartApi.updateCart(cartId), { items });
     return res.data.success ? res.data.data : null;
   } catch (err: any) {
     console.error("❌ Error updating cart:", err.message);
@@ -89,21 +89,34 @@ export default function CartScreen() {
   const [updatingItemId, setUpdatingItemId] = useState<string | null>(null);
 
   const loadCart = useCallback(async () => {
-    if (!user?._id) {
+    const userId = (user as any)?._id ?? user?.id;
+    if (!userId) {
       setCart(null);
       return;
     }
-    const data = await GetCartByUser(user._id); // 👈 hardcoded USER_ID hataya
+    const data = await GetCartByUser(userId);
     setCart(data);
-  }, [user?._id]);
+  }, [user]);
 
-  useEffect(() => {
-    (async () => {
-      setLoading(true);
-      await loadCart();
-      setLoading(false);
-    })();
-  }, [loadCart]);
+  // 👇 YE ZAROORI FIX HAI: Tab navigator screens ko mounted rakhta hai,
+  // isliye sirf mount pe fetch karna kaafi nahi — jab bhi ye tab focus
+  // ho (jaise kisi doosri screen se item add karke wapas aane par),
+  // cart dubara fetch hoga aur latest data dikhega.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      (async () => {
+        setLoading(true);
+        await loadCart();
+        if (isActive) setLoading(false);
+      })();
+
+      return () => {
+        isActive = false;
+      };
+    }, [loadCart]),
+  );
 
   const onRefresh = async () => {
     setRefreshing(true);
