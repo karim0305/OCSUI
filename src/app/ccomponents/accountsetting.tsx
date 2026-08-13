@@ -1,7 +1,10 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
+  ActivityIndicator,
+  Alert,
   ScrollView,
   StyleSheet,
   Switch,
@@ -10,6 +13,10 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
+
+import { UserApi } from "../../../api/apis"; // adjust path if different in your project
+import api from "../../../api/axiosInstance"; // adjust path if different in your project
 
 const theme = {
   ink: "#1C1B1A",
@@ -21,11 +28,118 @@ const theme = {
   line: "rgba(28,27,26,0.12)",
 };
 
+interface CustomerProfile {
+  name?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  image?: string;
+}
+
 export default function AccountSettings() {
+  const authUser = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+
+  // authStore ka User object me id field "_id" hai (backend/Mongo se aata hai)
+  const userId = (authUser as any)?._id ?? authUser?.id;
+
+  const [profile, setProfile] = useState<CustomerProfile>({});
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   const [notif, setNotif] = useState(true);
-  const [email, setEmail] = useState(true);
   const [sms, setSms] = useState(false);
   const [dark, setDark] = useState(false);
+
+  // authStore ka user login ke waqt already pura data rakhta hai — seedha
+  // yahin se form fill kar dete hain, jaisa Edit User modal karta hai
+  useEffect(() => {
+    if (authUser) {
+      setProfile({
+        name: authUser.name,
+        email: authUser.email,
+        phone: (authUser as any).phone,
+        address: (authUser as any).address,
+        image: (authUser as any).image,
+      });
+    }
+  }, [authUser]);
+
+  const updateField = (field: keyof CustomerProfile, value: string) => {
+    setProfile((prev) => ({ ...prev, [field]: value }));
+  };
+
+  // ---------------- SAVE CHANGES ----------------
+  const handleSave = async () => {
+    if (!userId) return;
+
+    try {
+      setSaving(true);
+
+      const response = await api.patch(UserApi.updateUser(userId), {
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone,
+        address: profile.address,
+      });
+
+      if (response.data?.success !== false) {
+        Toast.show({
+          type: "success",
+          text1: "Profile Updated",
+          text2: "Your changes have been saved.",
+        });
+      }
+    } catch (error: any) {
+      const message = error.response?.data?.message || "Failed to save changes";
+      Toast.show({ type: "error", text1: "Error", text2: message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ---------------- CHANGE PASSWORD ----------------
+  const handleChangePassword = () => {
+    // Forgot-password flow reuse kar rahe hain (email OTP se password reset)
+    router.push("/forget");
+  };
+
+  // ---------------- DELETE ACCOUNT (deactivate, hard delete nahi) ----------------
+  const handleDeleteAccount = () => {
+    Alert.alert("Account Deleted", "Your account has been deleted.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Deactivate",
+        style: "destructive",
+        onPress: async () => {
+          if (!userId) return;
+
+          try {
+            setDeleting(true);
+
+            await api.patch(UserApi.updateUser(userId), {
+              status: "Inactive",
+            });
+
+            Toast.show({
+              type: "success",
+              text1: "Account Deleted",
+              text2: "You have been logged out.",
+            });
+
+            logout();
+            router.replace("/login");
+          } catch (error: any) {
+            const message =
+              error.response?.data?.message || "Failed to deactivate account";
+            Toast.show({ type: "error", text1: "Error", text2: message });
+          } finally {
+            setDeleting(false);
+          }
+        },
+      },
+    ]);
+  };
 
   return (
     <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
@@ -43,7 +157,7 @@ export default function AccountSettings() {
       <View style={styles.profileRow}>
         <View style={styles.avatar}>
           <Text style={{ color: theme.bone, fontSize: 20, fontWeight: "700" }}>
-            A
+            {profile.name?.charAt(0)?.toUpperCase() || "?"}
           </Text>
         </View>
 
@@ -56,10 +170,29 @@ export default function AccountSettings() {
       {/* INPUTS */}
       <Text style={styles.section}>Personal Information</Text>
 
-      <Input label="Full Name" value="Amelia Cross" />
-      <Input label="Email Address" value="amelia.cross@mail.com" />
-      <Input label="Phone Number" value="+92 300 1234567" />
-      <Input label="Shipping Address" value="221B Garden Town, Multan" />
+      <Input
+        label="Full Name"
+        value={profile.name ?? ""}
+        onChangeText={(text) => updateField("name", text)}
+      />
+      <Input
+        label="Email Address"
+        value={profile.email ?? ""}
+        onChangeText={(text) => updateField("email", text)}
+        keyboardType="email-address"
+        autoCapitalize="none"
+      />
+      <Input
+        label="Phone Number"
+        value={profile.phone ?? ""}
+        onChangeText={(text) => updateField("phone", text)}
+        keyboardType="phone-pad"
+      />
+      <Input
+        label="Shipping Address"
+        value={profile.address ?? ""}
+        onChangeText={(text) => updateField("address", text)}
+      />
 
       {/* TOGGLES */}
       <Text style={styles.section}>Preferences</Text>
@@ -69,12 +202,6 @@ export default function AccountSettings() {
         sub="Order updates & offers"
         value={notif}
         setValue={setNotif}
-      />
-      <Toggle
-        label="Email Newsletter"
-        sub="Weekly drops & promos"
-        value={email}
-        setValue={setEmail}
       />
       <Toggle
         label="SMS Alerts"
@@ -92,16 +219,31 @@ export default function AccountSettings() {
       {/* SECURITY */}
       <Text style={styles.section}>Security</Text>
 
-      <Row label="Change Password" />
-      <Row label="Two-Factor Authentication" />
+      <Row label="Change Password" onPress={handleChangePassword} />
 
       {/* BUTTONS */}
-      <TouchableOpacity style={styles.saveBtn}>
-        <Text style={styles.saveText}>SAVE CHANGES</Text>
+      <TouchableOpacity
+        style={[styles.saveBtn, saving && { opacity: 0.6 }]}
+        onPress={handleSave}
+        disabled={saving}
+      >
+        {saving ? (
+          <ActivityIndicator color={theme.bone} />
+        ) : (
+          <Text style={styles.saveText}>SAVE CHANGES</Text>
+        )}
       </TouchableOpacity>
 
-      <TouchableOpacity style={styles.deleteBtn}>
-        <Text style={styles.deleteText}>DELETE ACCOUNT</Text>
+      <TouchableOpacity
+        style={[styles.deleteBtn, deleting && { opacity: 0.6 }]}
+        onPress={handleDeleteAccount}
+        disabled={deleting}
+      >
+        {deleting ? (
+          <ActivityIndicator color={theme.rust} />
+        ) : (
+          <Text style={styles.deleteText}>DELETE ACCOUNT</Text>
+        )}
       </TouchableOpacity>
     </ScrollView>
   );
@@ -109,11 +251,29 @@ export default function AccountSettings() {
 
 /* ---------- COMPONENTS ---------- */
 
-function Input({ label, value }) {
+function Input({
+  label,
+  value,
+  onChangeText,
+  keyboardType,
+  autoCapitalize,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  keyboardType?: any;
+  autoCapitalize?: any;
+}) {
   return (
     <View style={{ marginBottom: 14 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} defaultValue={value} />
+      <TextInput
+        style={styles.input}
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+      />
     </View>
   );
 }
@@ -136,12 +296,16 @@ function Toggle({ label, sub, value, setValue }) {
   );
 }
 
-function Row({ label }) {
+function Row({ label, onPress }: { label: string; onPress?: () => void }) {
   return (
-    <View style={styles.simpleRow}>
+    <TouchableOpacity
+      style={styles.simpleRow}
+      onPress={onPress}
+      activeOpacity={onPress ? 0.6 : 1}
+    >
       <Text style={styles.rowText}>{label}</Text>
       <Text style={{ color: theme.gray }}>›</Text>
-    </View>
+    </TouchableOpacity>
   );
 }
 

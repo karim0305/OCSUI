@@ -152,10 +152,10 @@ export default function LoginScreen() {
       {/* Tabs */}
       <View style={styles.tabs}>
         <View style={styles.activeTab}>
-          <Text style={styles.activeTabText}>CUSTOMER</Text>
+          <Text style={styles.activeTabText}>EXPLORE MORE</Text>
         </View>
         <View style={styles.tab}>
-          <Text style={styles.tabText}>ADMIN</Text>
+          <Text style={styles.tabText}>MANAGE BETTER</Text>
         </View>
       </View>
 

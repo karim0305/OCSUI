@@ -1,6 +1,7 @@
+import { useAuthStore } from "@/assets/store/authStore";
 import { Feather } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -33,12 +34,28 @@ export default function CheckoutScreen() {
   const shipping = subtotal > 0 ? 6 : 0;
   const total = subtotal + shipping;
 
+  const user = useAuthStore((state) => state.user);
+
   const [sameAddress, setSameAddress] = useState(true);
-  const [fullName, setFullName] = useState("Amelia Cross");
-  const [address, setAddress] = useState("221B Garden Town, Multan, Punjab");
-  const [city, setCity] = useState("Multan");
-  const [postalCode, setPostalCode] = useState("60000");
-  const [phone, setPhone] = useState("+92 300 1234567");
+  // 👇 hardcoded dummy values hata diye — ab khali/blank se start hote hain,
+  // aur neeche useEffect se logged-in user ka real data load hoga
+  const [fullName, setFullName] = useState("");
+  const [address, setAddress] = useState("");
+  const [city, setCity] = useState("");
+  const [postalCode, setPostalCode] = useState("");
+  const [phone, setPhone] = useState("");
+
+  // 👇 real user data se prefill karo (authStore hydrate hone ke baad bhi
+  // user thoda der se available ho sakta hai, isliye useEffect me watch kiya)
+  useEffect(() => {
+    if (!user) return;
+
+    setFullName((prev) => prev || user.name || "");
+    setPhone((prev) => prev || user.phone || "");
+    // User schema me address ek hi combined field hai (city/postalCode alag nahi),
+    // isliye poora address string yahan daal rahe hain — user chahe to edit kar sakta hai
+    setAddress((prev) => prev || user.address || "");
+  }, [user]);
 
   const handleContinue = () => {
     router.push({

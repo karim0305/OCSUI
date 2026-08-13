@@ -1,6 +1,5 @@
 import { useAuthStore } from "@/assets/store/authStore";
 import { Feather } from "@expo/vector-icons";
-import axios from "axios";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import {
@@ -15,6 +14,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CartApi, OrderApi } from "../../../api/apis";
+import api from "../../../api/axiosInstance"; // adjust path to your actual axios instance
 
 const theme = {
   ink: "#1C1B1A",
@@ -69,7 +69,8 @@ export default function PaymentScreen() {
     if (placing) return;
 
     // 👇 confirm karein user logged in hai
-    if (!user?._id) {
+    const userId = (user as any)?._id ?? user?.id;
+    if (!userId) {
       Alert.alert("Error", "You must be logged in to place an order.");
       return;
     }
@@ -90,7 +91,7 @@ export default function PaymentScreen() {
       }));
 
       const payload = {
-        userId: user._id, // 👈 hardcoded USER_ID hataya, real user._id
+        userId,
         items: orderItems,
         totalAmount: total,
         orderStatus: "pending",
@@ -104,12 +105,12 @@ export default function PaymentScreen() {
         },
       };
 
-      const res = await axios.post(OrderApi.createOrder, payload);
+      const res = await api.post(OrderApi.createOrder, payload);
 
       if (res.data.success) {
         if (cartId) {
           try {
-            await axios.patch(CartApi.updateCart(cartId), { items: [] });
+            await api.patch(CartApi.updateCart(cartId), { items: [] });
           } catch (clearErr: any) {
             console.error("⚠️ Cart clear failed:", clearErr.message);
           }
@@ -119,15 +120,22 @@ export default function PaymentScreen() {
           pathname: "/ccomponents/orderconfirmation",
           params: {
             orderId: res.data.data._id,
-            orderNumber: res.data.data._id,
+            // 🐛 FIX: pehle yahan res.data.data._id (Mongo ObjectId) pass ho raha
+            // tha "orderNumber" ke naam se — ab backend ka asli generated
+            // order number (jaise "OCS-1786...-840") pass ho raha hai.
+            orderNumber: res.data.data.orderNumber,
             totalAmount: String(total),
           },
         });
       } else {
         console.error("❌ Order failed:", res.data.message);
+        Alert.alert("Error", res.data.message || "Failed to place order");
       }
     } catch (err: any) {
-      console.error("❌ Error placing order:", err.message);
+      console.error(
+        "❌ Error placing order:",
+        err.response?.data || err.message,
+      );
       Alert.alert("Error", "Something went wrong while placing your order.");
     } finally {
       setPlacing(false);
