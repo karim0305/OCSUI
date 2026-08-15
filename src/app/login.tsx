@@ -1,4 +1,5 @@
 import { useAuthStore } from "@/assets/store/authStore";
+import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import api from "../../api/axiosInstance";
@@ -47,6 +48,7 @@ const GOOGLE_CLIENT_IDS = {
 export default function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false); // 👈 naya
   const [loading, setLoading] = useState(false);
   const setAuth = useAuthStore((state) => state.setAuth);
 
@@ -152,10 +154,10 @@ export default function LoginScreen() {
       {/* Tabs */}
       <View style={styles.tabs}>
         <View style={styles.activeTab}>
-          <Text style={styles.activeTabText}>EXPLORE MORE</Text>
+          <Text style={styles.activeTabText}>CUSTOMER</Text>
         </View>
         <View style={styles.tab}>
-          <Text style={styles.tabText}>MANAGE BETTER</Text>
+          <Text style={styles.tabText}>ADMIN</Text>
         </View>
       </View>
 
@@ -165,6 +167,7 @@ export default function LoginScreen() {
         value={email}
         onChangeText={setEmail}
         style={styles.input}
+        placeholder="you@example.com"
         placeholderTextColor={theme.gray}
         autoCapitalize="none"
         keyboardType="email-address"
@@ -172,13 +175,27 @@ export default function LoginScreen() {
 
       {/* Password */}
       <Text style={styles.label}>Password</Text>
-      <TextInput
-        value={password}
-        onChangeText={setPassword}
-        style={styles.input}
-        secureTextEntry
-        placeholderTextColor={theme.gray}
-      />
+      <View style={styles.passwordWrapper}>
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          style={styles.passwordInput}
+          placeholder="Enter your password"
+          placeholderTextColor={theme.gray}
+          secureTextEntry={!showPassword}
+        />
+        <TouchableOpacity
+          style={styles.eyeButton}
+          onPress={() => setShowPassword((prev) => !prev)}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <Feather
+            name={showPassword ? "eye-off" : "eye"}
+            size={18}
+            color={theme.gray}
+          />
+        </TouchableOpacity>
+      </View>
 
       <Text style={styles.forgot} onPress={() => router.push("/forget")}>
         Forgot Password?
@@ -563,6 +580,30 @@ const styles = StyleSheet.create({
     borderRadius: 4,
     color: theme.ink,
     backgroundColor: theme.white,
+  },
+
+  // 👇 naya: password field ke around wrapper, taake eye icon overlay ho sake
+  passwordWrapper: {
+    position: "relative",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+
+  passwordInput: {
+    borderWidth: 1,
+    borderColor: theme.line,
+    padding: 12,
+    paddingRight: 44,
+    borderRadius: 4,
+    color: theme.ink,
+    backgroundColor: theme.white,
+  },
+
+  eyeButton: {
+    position: "absolute",
+    right: 12,
+    height: "100%",
+    justifyContent: "center",
   },
 
   forgot: {

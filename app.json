@@ -6,8 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "ocs",
-    "resizeMode": "cover",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.mominkarim.ocs",
@@ -35,9 +34,15 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#208AEF",
+          "image": "./assets/images/splash-icon.png",
+          "resizeMode": "cover",
           "android": {
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
+            "resizeMode": "cover"
+          },
+          "ios": {
+            "image": "./assets/images/splash-icon.png",
+            "resizeMode": "cover"
           }
         }
       ]

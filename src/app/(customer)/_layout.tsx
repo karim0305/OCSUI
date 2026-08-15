@@ -4,15 +4,29 @@ import { Tabs } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+const theme = {
+  ink: "#1C1B1A",
+  bone: "#F2EDE4",
+  rust: "#B5532A",
+  gray: "#8A8680",
+  line: "rgba(28,27,26,0.12)",
+};
+
 export default function TabLayout() {
-  // 👇 YAHAN ADD KARNA HAI
   const insets = useSafeAreaInsets();
   const { user, isHydrated } = useAuthGuard("customer"); // ya jo bhi role name hai
 
   if (!isHydrated || !user) {
     return (
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator />
+      <View
+        style={{
+          flex: 1,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: theme.bone, // 👈 explicit — dark mode me system default (kabhi black) na dikhe
+        }}
+      >
+        <ActivityIndicator color={theme.rust} />
       </View>
     );
   }
@@ -22,14 +36,18 @@ export default function TabLayout() {
       initialRouteName="index"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#B5532A",
-        tabBarInactiveTintColor: "#8A8680",
+        tabBarActiveTintColor: theme.rust,
+        tabBarInactiveTintColor: theme.gray, // 👈 explicit — sirf active hi set hoti to inactive dark mode me invisible ho sakti thi
         tabBarStyle: {
-          backgroundColor: "#F2EDE4",
-
-          // 👇 yahan use hota hai
+          backgroundColor: theme.bone,
+          borderTopWidth: 1,
+          borderTopColor: theme.line, // 👈 explicit — warna dark mode me navigator apna default border dikha sakta hai
           height: 60 + (insets.bottom || 10),
           paddingBottom: insets.bottom || 10,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: "600",
         },
       }}
     >

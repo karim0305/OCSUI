@@ -222,22 +222,30 @@ export default function HomeScreen() {
         {brands.length === 0 ? (
           <EmptyState label="No brands yet" />
         ) : (
-          <View style={styles.brandRow}>
-            {brands.map((b, i) => (
-              <TouchableOpacity
-                key={i}
-                style={styles.brandCard}
-                onPress={() =>
-                  router.push({
-                    pathname: "/ccomponents/productlisting",
-                    params: { type: "brand", value: b, title: b },
-                  })
-                }
-              >
-                <Text style={styles.brandText}>{b}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+          // 🐛 FIX: pehle ye ek plain View (bina scroll) me flex:1 cards ke
+          // sath the — 10 brands ek screen-width row me squeeze ho ke itne
+          // patle ho jate the ke text fit hi nahi hota tha (khaali white
+          // patti dikhti thi). Ab Categories jaisa horizontal ScrollView hai.
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View style={styles.brandRow}>
+              {brands.map((b, i) => (
+                <TouchableOpacity
+                  key={i}
+                  style={styles.brandCard}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/ccomponents/productlisting",
+                      params: { type: "brand", value: b, title: b },
+                    })
+                  }
+                >
+                  <Text style={styles.brandText} numberOfLines={1}>
+                    {b}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </ScrollView>
         )}
 
         {/* FEATURED PRODUCTS */}
@@ -431,16 +439,20 @@ const styles = StyleSheet.create({
   category: { alignItems: "center", marginRight: 12 },
   categoryCircle: { width: 62, height: 62, borderRadius: 31, marginBottom: 6 },
   catText: { fontSize: 11, fontWeight: "600" },
+  // 🐛 FIX: flex:1 hataya (jo cards ko squeeze kar raha tha), fixed
+  // paddingHorizontal + borderRadius add kiya taake content ke hisaab se size ho
   brandRow: { flexDirection: "row", paddingHorizontal: 20, gap: 10 },
   brandCard: {
-    flex: 1,
     borderWidth: 1,
     borderColor: theme.line,
     backgroundColor: theme.white,
-    padding: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 8,
     alignItems: "center",
+    justifyContent: "center",
   },
-  brandText: { fontSize: 12, fontWeight: "600" },
+  brandText: { fontSize: 12, fontWeight: "600", color: theme.ink },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
