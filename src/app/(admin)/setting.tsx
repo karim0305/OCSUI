@@ -217,6 +217,13 @@ export default function AdminAccountSettings() {
         setValue={setDark}
       />
 
+      <Row
+        label="Manage offwers & promotions"
+        icon="pricetag-outline"
+        color={theme.rust}
+        onPress={() => router.push("/acomponents/offers")}
+      />
+
       {/* SECURITY */}
       <Text style={styles.section}>Security</Text>
 

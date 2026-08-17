@@ -91,6 +91,26 @@ export const NotificationApi = {
   deleteNotification: (id: string) => `${baseUrl}/notifications/${id}`,
 };
 
+export const OfferApi = {
+  // POST /offers
+  createOffer: `${baseUrl}/offers`,
+
+  // GET /offers
+  getOffers: `${baseUrl}/offers`,
+
+  // GET /offers/active
+  getActiveOffers: `${baseUrl}/offers/active`,
+
+  // GET /offers/:id
+  getOfferById: (id: string) => `${baseUrl}/offers/${id}`,
+
+  // PATCH /offers/:id
+  updateOffer: (id: string) => `${baseUrl}/offers/${id}`,
+
+  // DELETE /offers/:id
+  deleteOffer: (id: string) => `${baseUrl}/offers/${id}`,
+};
+
 export const ReviewApi = {
   getReviews: "https://dummyjson.com/comments?limit=6",
 };

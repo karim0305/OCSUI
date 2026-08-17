@@ -21,6 +21,7 @@ import {
   View,
 } from "react-native";
 
+import { useAuthStore } from "@/assets/store/authStore";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { UserApi } from "../../../api/apis";
@@ -95,8 +96,9 @@ export default function AdminUsersScreen() {
   const [editingUser, setEditingUser] = useState<UserItem | null>(null);
 
   const [viewingUser, setViewingUser] = useState<UserItem | null>(null);
+  const user = useAuthStore((state) => state.user);
 
-  const currentUserName = "Amelia Cross";
+  const currentUserName = user?.name || "User";
 
   // ---------------- FETCH USERS ----------------
 

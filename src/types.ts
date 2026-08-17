@@ -78,3 +78,21 @@ export interface AdminOrder {
   color: string;
   amountType: string;
 }
+
+export interface Offer {
+  _id: string;
+  smallTitle: string;
+  heading: string;
+  buttonText: string;
+  buttonLink: string;
+  bannerImage?: string | null;
+  backgroundColor: string;
+  buttonColor: string;
+  textColor: string;
+  isActive: boolean;
+  sortOrder?: number;
+  startDate?: string;
+  endDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}

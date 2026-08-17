@@ -4,7 +4,9 @@ import { useAuthStore } from "@/assets/store/authStore";
 import { NotificationSheet } from "@/components/NotificationSheet";
 import { ProductCard } from "@/components/ProductCard";
 import { useNotificationSheet } from "@/hooks/useNotificationSheet";
+import { Offer } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
+import axios from "axios";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -17,6 +19,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { OfferApi } from "../../../api/apis";
 
 const theme = {
   ink: "#1C1B1A",
@@ -41,6 +44,7 @@ export default function HomeScreen() {
   const user = useAuthStore((state) => state.user); // 👈 real user auth se
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -49,17 +53,43 @@ export default function HomeScreen() {
     setProducts(data);
   }, []);
 
+  const loadOffers = useCallback(async () => {
+    const data = await getOffers();
+
+    const activeOffers = data.filter((offer) => offer.isActive === true);
+
+    console.log("ALL OFFERS:", data);
+    console.log("ACTIVE OFFERS:", activeOffers);
+
+    setOffers(activeOffers);
+  }, []);
   useEffect(() => {
     (async () => {
       setLoading(true);
-      await loadProducts();
+      await Promise.all([loadProducts(), loadOffers()]);
       setLoading(false);
     })();
-  }, [loadProducts]);
+  }, [loadProducts, loadOffers]);
+
+  async function getOffers(): Promise<Offer[]> {
+    try {
+      const response = await axios.get(OfferApi.getOffers);
+      console.log("OFFER API RESPONSE:", response.data);
+
+      const data =
+        response.data?.data || response.data?.offers || response.data || [];
+
+      return Array.isArray(data) ? data : [];
+    } catch (error: any) {
+      console.log("Get Offers Error:", error.response?.data || error.message);
+
+      return [];
+    }
+  }
 
   const onRefresh = async () => {
     setRefreshing(true);
-    await loadProducts();
+    await Promise.all([loadProducts(), loadOffers()]);
     setRefreshing(false);
   };
 
@@ -149,14 +179,94 @@ export default function HomeScreen() {
           </View>
         </TouchableOpacity>
 
-        {/* PROMO */}
-        <View style={styles.promo}>
-          <Text style={styles.promoTag}>END OF SEASON</Text>
-          <Text style={styles.promoTitle}>Up to 40% off{"\n"}outerwear</Text>
-          <TouchableOpacity style={styles.saleBtn}>
-            <Text style={styles.saleText}>SHOP THE SALE</Text>
-          </TouchableOpacity>
-        </View>
+        {/* ACTIVE OFFERS */}
+        {offers.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.offerSliderContent}
+            style={styles.offerSlider}
+          >
+            {offers
+              .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+              .map((offer) => (
+                <View
+                  key={offer._id}
+                  style={[
+                    styles.promo,
+                    {
+                      backgroundColor: offer.backgroundColor || theme.ink,
+                    },
+                  ]}
+                >
+                  {/* BANNER IMAGE */}
+                  {offer.bannerImage ? (
+                    <>
+                      <Image
+                        source={{ uri: offer.bannerImage }}
+                        style={styles.promoImage}
+                        resizeMode="cover"
+                      />
+
+                      <View style={styles.promoOverlay} />
+                    </>
+                  ) : null}
+
+                  {/* CONTENT */}
+                  <View style={styles.promoContent}>
+                    {/* SMALL TITLE */}
+                    {!!offer.smallTitle && (
+                      <Text
+                        style={[
+                          styles.promoTag,
+                          {
+                            color: offer.textColor || "#D8A98E",
+                          },
+                        ]}
+                      >
+                        {offer.smallTitle}
+                      </Text>
+                    )}
+
+                    {/* HEADING */}
+                    {!!offer.heading && (
+                      <Text
+                        style={[
+                          styles.promoTitle,
+                          {
+                            color: offer.textColor || theme.bone,
+                          },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {offer.heading}
+                      </Text>
+                    )}
+
+                    {/* BUTTON */}
+                    {!!offer.buttonText && (
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        style={[
+                          styles.saleBtn,
+                          {
+                            backgroundColor: offer.buttonColor || theme.rust,
+                          },
+                        ]}
+                        onPress={() => {
+                          if (offer.buttonLink) {
+                            router.push(offer.buttonLink as any);
+                          }
+                        }}
+                      >
+                        <Text style={styles.saleText}>{offer.buttonText}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              ))}
+          </ScrollView>
+        )}
 
         {/* CATEGORIES */}
         <SectionTitle
@@ -358,6 +468,7 @@ function SectionTitle({
   return (
     <View style={styles.sectionHeader}>
       <Text style={styles.sectionTitle}>{title}</Text>
+
       <TouchableOpacity onPress={onViewAll}>
         <Text style={styles.viewAll}>View all</Text>
       </TouchableOpacity>
@@ -405,34 +516,88 @@ const styles = StyleSheet.create({
     borderRadius: 8,
   },
   searchText: { color: theme.gray, fontSize: 13 },
+
+  offerSlider: {
+    marginTop: 20,
+  },
+
+  offerSliderContent: {
+    paddingHorizontal: 20,
+  },
+
   promo: {
-    margin: 20,
-    backgroundColor: theme.ink,
-    padding: 18,
-    borderRadius: 10,
+    width: 350,
+    minHeight: 190,
+    marginRight: 12,
+    borderRadius: 12,
+    overflow: "hidden",
+    position: "relative",
   },
-  promoTag: { color: "#d8a98e", fontSize: 11, fontWeight: "700" },
+
+  promoImage: {
+    position: "absolute",
+    width: "100%",
+    height: "100%",
+    top: 0,
+    left: 0,
+  },
+
+  promoOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+
+  promoContent: {
+    minHeight: 190,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    justifyContent: "center",
+    zIndex: 2,
+  },
+
+  promoTag: {
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    marginBottom: 7,
+  },
+
   promoTitle: {
-    color: theme.bone,
-    fontSize: 21,
-    fontWeight: "700",
-    marginTop: 6,
+    fontSize: 23,
+    lineHeight: 29,
+    fontWeight: "800",
+    maxWidth: 290,
   },
+
   saleBtn: {
-    marginTop: 12,
-    backgroundColor: theme.rust,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+    marginTop: 16,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
     borderRadius: 20,
     alignSelf: "flex-start",
   },
-  saleText: { color: "white", fontSize: 11, fontWeight: "700" },
+
+  saleText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  // ✅ YE MISSING THAY
   sectionHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 20,
     marginTop: 20,
+    marginBottom: 10,
   },
+
   sectionTitle: { fontSize: 16, fontWeight: "700", color: theme.ink },
   viewAll: { fontSize: 11, color: theme.rust, fontWeight: "600" },
   row: { flexDirection: "row", paddingHorizontal: 20, gap: 12 },
